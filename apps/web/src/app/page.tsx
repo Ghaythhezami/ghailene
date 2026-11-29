@@ -21,34 +21,14 @@ import { VisitorFeedback } from "@/components/visitor-feedback";
 
 const GalleryRoom = dynamic(() => import("@/components/gallery-room"), { ssr: false });
 
-/**
- * The four public gallery sections. Each one groups existing database categories
- * so every published work keeps appearing without moving data.
- * Categories created later in the admin (unknown slugs) join "نبض الفن".
- */
+/** The four gallery sections; slugs match the database categories. */
 const categoryGroups = [
-  { slug: "onsite", name: "مرسم الحضور", emoji: "🎨", asset: "onsite.webp", tint: "coral", members: ["onsite", "models"] },
-  { slug: "remote", name: "مرسم عن بُعد", emoji: "💻", asset: "remote.webp", tint: "turquoise", members: ["remote"] },
-  { slug: "pulse", name: "نبض الفن", emoji: "🖌️", asset: "moments.webp", tint: "violet", members: ["moments", "projects", "founding-day", "national-day"] },
-  { slug: "creativity", name: "معرض الإبداع", emoji: "🏆", asset: "featured.webp", tint: "amber", members: ["featured", "exhibitions"] },
+  { slug: "onsite", name: "مرسم الحضور", emoji: "🎨", asset: "onsite.webp", tint: "coral" },
+  { slug: "remote", name: "مرسم عن بُعد", emoji: "💻", asset: "remote.webp", tint: "turquoise" },
+  { slug: "pulse", name: "نبض الفن", emoji: "🖌️", asset: "moments.webp", tint: "violet" },
+  { slug: "creativity", name: "معرض الإبداع", emoji: "🏆", asset: "featured.webp", tint: "amber" },
 ];
-const fallbackGroup = "pulse";
 type CategoryCard = (typeof categoryGroups)[number];
-
-function groupCategorySlugs(groupSlug: string, categories: PublicCategory[]) {
-  const group = categoryGroups.find((item) => item.slug === groupSlug);
-  if (!group) return [groupSlug];
-  if (group.slug !== fallbackGroup) return group.members;
-  const known = new Set(categoryGroups.flatMap((item) => item.members));
-  return [...group.members, ...categories.map((category) => category.slug).filter((slug) => !known.has(slug))];
-}
-
-function toApiQuery(params: URLSearchParams, categories: PublicCategory[]) {
-  const query = new URLSearchParams(params);
-  const group = query.get("category");
-  if (group) query.set("category", groupCategorySlugs(group, categories).join(","));
-  return query;
-}
 type GalleryContent = Awaited<ReturnType<typeof fetchPublicContent>>;
 type StoryPosition = { category: string; page: number; artwork: PublicArtwork };
 
@@ -71,8 +51,6 @@ export default function HomePage() {
   const [introOpen, setIntroOpen] = useState(false);
   const [settings, setSettings] = useState(defaultSettings);
   const [categories, setCategories] = useState<PublicCategory[]>([]);
-  const categoriesRef = useRef<PublicCategory[]>([]);
-  categoriesRef.current = categories;
   const [artworks, setArtworks] = useState<PublicArtwork[]>([]);
   const [filterOptions, setFilterOptions] = useState<PublicFilterOptions>({ grades: [], classes: [], projects: [] });
   const [events, setEvents] = useState<PublicGalleryEvent[]>([]);
@@ -140,10 +118,10 @@ export default function HomePage() {
           content = await cached.promise;
         } catch (error) {
           console.warn("Unable to use prefetched gallery page; retrying:", error);
-          content = await fetchPublicContent(toApiQuery(query, categoriesRef.current));
+          content = await fetchPublicContent(query);
         }
       } else {
-        content = await fetchPublicContent(toApiQuery(query, categoriesRef.current));
+        content = await fetchPublicContent(query);
       }
       if (requestId !== galleryRequest.current) return;
       setLoadedQuery(key);
@@ -255,7 +233,7 @@ export default function HomePage() {
       params.set("category", next);
     }
     const key = params.toString();
-    const entry = { key, startedAt: Date.now(), promise: fetchPublicContent(toApiQuery(params, categoriesRef.current)) };
+    const entry = { key, startedAt: Date.now(), promise: fetchPublicContent(params) };
     prefetchedPage.current = entry;
     let active = true;
     entry.promise.then((content) => {

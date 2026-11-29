@@ -58,6 +58,8 @@ The Prisma schema is `apps/api/prisma/schema.prisma`. Runtime queries use `DATAB
 
 Apply the artwork display-order migration before deploying the updated API. Lower order numbers appear first; works without an assigned order follow them using the previous featured/date ordering. Existing student attribution and other artwork details are preserved when editing. New works added through the simplified admin are published immediately and do not require a student record.
 
+The four-sections migration merges the original nine categories into مرسم الحضور (`onsite`), مرسم عن بُعد (`remote`), نبض الفن (`pulse`) and معرض الإبداع (`creativity`); it moves every artwork and then deletes the old categories.
+
 Apply the visitor-feedback migration before deploying the updated API. Feedback is public immediately; the authenticated admin can hide, republish, or delete it. The counter records homepage loads, not unique visitors.
 
 For schema changes during development, use Prisma Migrate to create and review migration SQL, then commit the resulting migration directory. Never run `db push` against production.

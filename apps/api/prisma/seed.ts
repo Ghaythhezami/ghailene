@@ -20,15 +20,10 @@ async function main() {
   });
 
   const initialCategories = [
-    ["إبداعات عن بُعد", "remote"],
-    ["إبداعات حضورية", "onsite"],
-    ["مشاريع فنية", "projects"],
-    ["يوم التأسيس", "founding-day"],
-    ["يوم الوطن", "national-day"],
-    ["عالم المجسمات", "models"],
-    ["لحظات فنية", "moments"],
-    ["نجوم بصمة فن", "featured"],
-    ["معارضنا الفنية", "exhibitions"],
+    ["مرسم الحضور", "onsite"],
+    ["مرسم عن بُعد", "remote"],
+    ["نبض الفن", "pulse"],
+    ["معرض الإبداع", "creativity"],
   ];
   for (const [index, [name, slug]] of initialCategories.entries()) {
     await prisma.category.upsert({
