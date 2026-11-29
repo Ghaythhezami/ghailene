@@ -5,7 +5,7 @@ import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ArrowUpLeft, BookOpen, ChevronLeft, ChevronRight,
-  CirclePlay, Eye, Filter, Grid2X2, Image as ImageIcon, Menu,
+  CirclePlay, Eye, Filter, Image as ImageIcon, LogIn, Menu,
   Palette, Pause, Play, Search, Sparkles, Star, UserRound, X,
 } from "lucide-react";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
@@ -368,7 +368,7 @@ export default function HomePage() {
           {storyOpen && activeView === "gallery" && <button type="button" onClick={() => setSlideshowPaused((value) => !value)} disabled={Boolean(reduceMotion)}>{slideshowPaused ? <Play size={16} /> : <Pause size={16} />}{slideshowPaused ? "تشغيل العرض" : "إيقاف العرض مؤقتًا"}</button>}
           <button onClick={() => { setToolsOpen(false); if (artworks[0]) setSelected(artworks[0]); }} disabled={!artworks.length}><CirclePlay size={16} /> مشاهدة الإبداعات</button>
           <button onClick={() => { toolsDialogRef.current?.close(); setToolsOpen(false); setIntroOpen(true); }}><CirclePlay size={16} /> إعادة العرض</button>
-          <a href="/admin"><Grid2X2 size={16} /> لوحة التحكم</a>
+          <a href="/admin"><LogIn size={16} /> تسجيل الدخول</a>
           <InstallAppButton />
         </div>
       </dialog>

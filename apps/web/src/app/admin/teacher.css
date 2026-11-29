@@ -1,0 +1,212 @@
+/* Teacher area: quick-access code, live status, notification prompt and alerts. */
+
+.pin-screen {
+  display: grid;
+  min-height: 100svh;
+  place-items: center;
+  padding: 24px 16px;
+  background: radial-gradient(circle at 80% 10%, #8b5cf633, transparent 45%), linear-gradient(160deg, #f6f0ff, #e7fbf8);
+  color: #3b2470;
+}
+.pin-loading { margin: 0; color: #6332a4; font-weight: 800; }
+.pin-card {
+  display: flex;
+  width: min(380px, 100%);
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 32px 22px 24px;
+  border-radius: 28px;
+  background: #fff;
+  box-shadow: 0 18px 45px #6332a429;
+  text-align: center;
+}
+.pin-logo {
+  display: grid;
+  width: 58px;
+  height: 58px;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(150deg, #8b5cf6, #6332a4);
+  color: #fff;
+  box-shadow: 0 8px 18px #6332a455;
+}
+.pin-card h1 { margin: 8px 0 0; font-size: 24px; }
+.pin-card > p { margin: 0 0 10px; color: #7a6a99; font-size: 14px; }
+
+.pin-boxes {
+  position: relative;
+  display: grid;
+  width: min(280px, 100%);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  cursor: text;
+}
+/* One real input over the four boxes keeps the phone keyboard open between digits. */
+.pin-input {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  font-size: 16px; /* prevents iOS zoom on focus */
+  letter-spacing: 2em;
+  opacity: 0.01;
+  outline: none;
+}
+.pin-box {
+  display: grid;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 2px solid #ddd0f5;
+  border-radius: 18px;
+  background: #faf7ff;
+  transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease, background .15s ease;
+}
+.pin-box i {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #6332a4;
+  animation: pin-dot-in .16s ease-out;
+}
+.pin-box.is-filled { border-color: #8b5cf6; background: #f3ecff; }
+.pin-box.is-active { border-color: #6332a4; box-shadow: 0 0 0 4px #8b5cf633; transform: translateY(-2px); }
+.pin-box.is-active:not(.is-filled)::after {
+  width: 2px;
+  height: 40%;
+  border-radius: 2px;
+  background: #6332a4;
+  animation: pin-caret 1s steps(1) infinite;
+  content: "";
+}
+.pin-boxes.is-shaking[data-shake="1"] { animation: pin-shake-a .4s ease; }
+.pin-boxes.is-shaking[data-shake="0"] { animation: pin-shake-b .4s ease; }
+.pin-boxes.is-shaking .pin-box { border-color: #e0526b; }
+.pin-message { min-height: 20px; margin: 6px 0 0; color: #c23a55; font-size: 13px; font-weight: 700; }
+.pin-alt {
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: #6332a4;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.pin-alt:hover { background: #f3ecff; }
+@keyframes pin-dot-in { from { transform: scale(.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes pin-caret { 50% { opacity: 0; } }
+@keyframes pin-shake-a { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+@keyframes pin-shake-b { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+
+/* Live status in the header */
+.simple-admin-header { flex-wrap: wrap; }
+.teacher-status { display: flex; flex: 1; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+.teacher-live, .teacher-visitors {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 20px;
+  background: #fff;
+  color: #5b4a7a;
+  font-size: 13px;
+  font-weight: 800;
+}
+.teacher-live i { width: 9px; height: 9px; border-radius: 50%; background: #b3a8c7; }
+.teacher-live.is-live i { background: #22b573; box-shadow: 0 0 0 0 #22b57399; animation: teacher-live-pulse 1.8s ease-out infinite; }
+.teacher-live.is-connecting i { background: #f2a114; }
+.teacher-visitors { color: #6332a4; }
+.simple-admin-header .teacher-bell, .teacher-bell {
+  display: inline-grid;
+  width: 40px;
+  min-height: 40px;
+  height: 40px;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+  background: #fff;
+  color: #6332a4;
+}
+.teacher-bell.is-on { color: #22a06b; }
+@keyframes teacher-live-pulse { to { box-shadow: 0 0 0 8px #22b57300; } }
+
+/* In-page alerts from the WebSocket */
+.teacher-toasts {
+  position: fixed;
+  z-index: 50;
+  top: max(12px, env(safe-area-inset-top));
+  right: 12px;
+  left: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.teacher-toast {
+  display: flex;
+  width: min(440px, 100%);
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 12px 30px #3b247033;
+  color: #3b2470;
+  pointer-events: auto;
+  animation: teacher-toast-in .3s cubic-bezier(.22, 1, .36, 1);
+}
+.teacher-toast-icon { display: grid; width: 38px; height: 38px; flex: 0 0 38px; place-items: center; border-radius: 50%; background: #e7fbf3; color: #138a5e; }
+.teacher-toast.is-feedback .teacher-toast-icon { background: #f3ecff; color: #6332a4; }
+.teacher-toast-copy { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.teacher-toast-copy strong { font-size: 14px; }
+.teacher-toast-copy small { color: #5b4a7a; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.teacher-toast button { display: grid; width: 32px; height: 32px; flex: 0 0 32px; place-items: center; padding: 0; border: 0; border-radius: 50%; background: #f5f2fb; color: #5b4a7a; cursor: pointer; }
+@keyframes teacher-toast-in { from { opacity: 0; transform: translateY(-12px) scale(.97); } to { opacity: 1; transform: none; } }
+
+/* "Turn on notifications" popup */
+.teacher-prompt-backdrop {
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: #241a3a80;
+  animation: teacher-fade-in .2s ease;
+}
+.teacher-prompt {
+  display: flex;
+  width: min(400px, 100%);
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 28px 22px 20px;
+  border-radius: 26px;
+  background: #fff;
+  box-shadow: 0 25px 60px #241a3a55;
+  color: #3b2470;
+  text-align: center;
+  animation: teacher-toast-in .3s cubic-bezier(.22, 1, .36, 1);
+}
+.teacher-prompt-icon { display: grid; width: 64px; height: 64px; place-items: center; border-radius: 50%; background: linear-gradient(150deg, #8b5cf6, #6332a4); color: #fff; box-shadow: 0 8px 18px #6332a455; }
+.teacher-prompt h2 { margin: 6px 0 0; font-size: 21px; }
+.teacher-prompt p { margin: 0 0 8px; color: #5b4a7a; font-size: 14px; line-height: 1.7; }
+.teacher-prompt-actions { display: flex; width: 100%; flex-direction: column; gap: 6px; }
+.teacher-prompt-actions .admin-submit { width: 100%; justify-content: center; }
+.teacher-prompt-later { min-height: 44px; border: 0; border-radius: 14px; background: transparent; color: #6332a4; font: inherit; font-weight: 800; cursor: pointer; }
+@keyframes teacher-fade-in { from { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pin-box, .pin-box i, .pin-boxes, .teacher-toast, .teacher-prompt, .teacher-prompt-backdrop, .teacher-live i { animation: none !important; transition: none !important; }
+}

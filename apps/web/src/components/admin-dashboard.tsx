@@ -1,9 +1,35 @@
 "use client";
 
 import { ChangeEvent, FormEvent, useCallback, useEffect, useState } from "react";
-import { ChevronLeft, LogOut, Palette, Save, Trash2, Upload, X } from "lucide-react";
+import { Bell, BellRing, ChevronLeft, LogOut, MessageCircle, Palette, Save, Trash2, Upload, Users, X } from "lucide-react";
 import { AdminRequestError, adminRequest } from "@/lib/admin-api";
 import { compressImage } from "@/lib/compress-image";
+import { PinLock } from "@/components/pin-lock";
+import {
+  disablePushNotifications, enablePushNotifications, pushSupported, syncPushSubscription, useTeacherRealtime,
+  type TeacherEvent,
+} from "@/lib/teacher-notifications";
+
+/** Remembers on this device that the teacher has a saved session (the session itself is an HttpOnly cookie). */
+const SESSION_HINT = "basmat-teacher-session";
+/** Cleared when the app is closed, so reopening asks for the quick-access code. */
+const UNLOCKED = "basmat-teacher-unlocked";
+const PROMPT_DISMISSED = "basmat-notify-later";
+
+type Phase = "checking" | "login" | "locked" | "ready";
+type Toast = TeacherEvent & { id: number };
+
+function readStorage(storage: "local" | "session", key: string) {
+  try { return (storage === "local" ? localStorage : sessionStorage).getItem(key); } catch { return null; }
+}
+function writeStorage(storage: "local" | "session", key: string, value: string | null) {
+  try {
+    const target = storage === "local" ? localStorage : sessionStorage;
+    if (value === null) target.removeItem(key); else target.setItem(key, value);
+  } catch (error) {
+    console.warn("Browser storage is unavailable:", error);
+  }
+}
 
 type Category = { id: string; name: string };
 type Artwork = {
@@ -17,7 +43,12 @@ type UploadResult = { url: string; publicId: string };
 type Feedback = { id: string; name: string; message: string; approved: boolean };
 
 export default function AdminDashboard() {
-  const [authenticated, setAuthenticated] = useState(false);
+  const [phase, setPhase] = useState<Phase>("checking");
+  const authenticated = phase === "ready";
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [visitorCount, setVisitorCount] = useState<number | null>(null);
+  const [notifyPrompt, setNotifyPrompt] = useState(false);
+  const [notifyState, setNotifyState] = useState<NotificationPermission | "unsupported">("default");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [categories, setCategories] = useState<Category[]>([]);
@@ -66,6 +97,12 @@ export default function AdminDashboard() {
     void uploadPhoto(file);
   }
 
+  const requireLogin = useCallback(() => {
+    writeStorage("local", SESSION_HINT, null);
+    writeStorage("session", UNLOCKED, null);
+    setPhase("login");
+  }, []);
+
   const load = useCallback(async () => {
     try {
       const [nextCategories, nextArtworks, nextFeedback] = await Promise.all([
@@ -77,31 +114,95 @@ export default function AdminDashboard() {
       setArtworks(nextArtworks);
       setFeedback(nextFeedback);
     } catch (requestError) {
-      if (requestError instanceof AdminRequestError && requestError.status === 401) setAuthenticated(false);
+      if (requestError instanceof AdminRequestError && requestError.status === 401) requireLogin();
       else setError(requestError instanceof Error ? requestError.message : "تعذر تحميل بيانات لوحة الإدارة.");
     }
-  }, []);
+  }, [requireLogin]);
 
+  // Saved session + already unlocked in this app session → straight in.
+  // Saved session only → quick-access code (shown instantly, verified by the server).
   useEffect(() => {
+    const hasSession = readStorage("local", SESSION_HINT) === "1";
+    if (hasSession && readStorage("session", UNLOCKED) !== "1") { setPhase("locked"); return; }
     let active = true;
     void adminRequest("/auth/session").then(() => {
-      if (active) setAuthenticated(true);
+      if (!active) return;
+      writeStorage("local", SESSION_HINT, "1");
+      setPhase(hasSession ? "ready" : "locked");
     }).catch((requestError: unknown) => {
-      if (active && !(requestError instanceof AdminRequestError && requestError.status === 401)) {
+      if (!active) return;
+      if (requestError instanceof AdminRequestError && requestError.status === 401) requireLogin();
+      else {
         setError(requestError instanceof Error ? requestError.message : "تعذر الاتصال بالخادم.");
+        setPhase(hasSession ? "locked" : "login");
       }
     });
     return () => { active = false; };
-  }, []);
+  }, [requireLogin]);
 
   useEffect(() => { if (authenticated) void load(); }, [authenticated, load]);
+
+  const unlock = useCallback(async (pin: string): Promise<"ok" | "wrong" | "error"> => {
+    try {
+      await adminRequest("/auth/unlock", { method: "POST", body: JSON.stringify({ pin }) });
+      writeStorage("session", UNLOCKED, "1");
+      setError("");
+      setPhase("ready");
+      return "ok";
+    } catch (requestError) {
+      if (requestError instanceof AdminRequestError && requestError.status === 401) { requireLogin(); return "ok"; }
+      if (requestError instanceof AdminRequestError && requestError.status === 403) return "wrong";
+      return "error";
+    }
+  }, [requireLogin]);
+
+  // Notifications: ask once per app session, and keep this device registered when already allowed.
+  useEffect(() => {
+    if (!authenticated) return;
+    if (!pushSupported()) { setNotifyState("unsupported"); return; }
+    setNotifyState(Notification.permission);
+    if (Notification.permission === "granted") {
+      void syncPushSubscription().catch((pushError: unknown) => console.warn("Unable to register push notifications:", pushError));
+    } else if (Notification.permission === "default" && readStorage("session", PROMPT_DISMISSED) !== "1") {
+      setNotifyPrompt(true);
+    }
+  }, [authenticated]);
+
+  async function turnOnNotifications() {
+    setNotifyPrompt(false);
+    setError(""); setNotice("");
+    try {
+      const result = await enablePushNotifications();
+      setNotifyState(result);
+      if (result === "granted") setNotice("تم تفعيل الإشعارات على هذا الجهاز.");
+      else if (result === "denied") setError("تم رفض الإشعارات. يمكنك السماح بها من إعدادات المتصفح.");
+    } catch (pushError) {
+      setError(pushError instanceof Error ? pushError.message : "تعذر تفعيل الإشعارات.");
+    }
+  }
+
+  function laterNotifications() {
+    writeStorage("session", PROMPT_DISMISSED, "1");
+    setNotifyPrompt(false);
+  }
+
+  const onRealtime = useCallback((event: TeacherEvent) => {
+    const id = Date.now() + Math.random();
+    setToasts((items) => [{ ...event, id }, ...items].slice(0, 3));
+    setTimeout(() => setToasts((items) => items.filter((item) => item.id !== id)), 7000);
+    if (event.type === "visit" && typeof event.count === "number") setVisitorCount(event.count);
+    if (event.type === "feedback") void load();
+  }, [load]);
+  const realtime = useTeacherRealtime(authenticated, onRealtime, requireLogin);
 
   async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true); setError("");
     try {
       await adminRequest("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
-      setPassword(""); setAuthenticated(true);
+      writeStorage("local", SESSION_HINT, "1");
+      writeStorage("session", UNLOCKED, "1");
+      setPassword(""); setPhase("ready");
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "تعذر تسجيل الدخول.");
     } finally { setBusy(false); }
@@ -110,8 +211,9 @@ export default function AdminDashboard() {
   async function logout() {
     setBusy(true); setError("");
     try {
+      await disablePushNotifications();
       await adminRequest("/auth/logout", { method: "POST" });
-      setAuthenticated(false); setArtworks([]); setEditing(null); clearPhoto();
+      requireLogin(); setArtworks([]); setEditing(null); clearPhoto(); setToasts([]);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "تعذر إنهاء الجلسة.");
     } finally { setBusy(false); }
@@ -176,18 +278,20 @@ export default function AdminDashboard() {
     } finally { setBusy(false); }
   }
 
-  if (!authenticated) return (
+  if (phase === "checking") return <main className="pin-screen" aria-busy="true"><p className="pin-loading" role="status">جارٍ التحميل...</p></main>;
+
+  if (phase === "locked") return <PinLock onSubmit={unlock} onUsePassword={requireLogin} />;
+
+  if (phase === "login") return (
     <main className="admin-login">
-      <a className="admin-brand" href="/"><span className="admin-brand-icon"><Palette size={22} /></span><span><strong>بصمة فن</strong><small>إدارة المعرض</small></span></a>
+      <a className="admin-brand" href="/"><span className="admin-brand-icon"><Palette size={22} /></span><span><strong>بصمة فن</strong></span></a>
       <form className="login-card" onSubmit={login}>
-        <span className="admin-eyebrow">مساحة آمنة للمشرفين</span><h1>مرحباً بعودتك</h1><p>سجّل الدخول لإدارة المعرض وإبداعات الطلاب.</p>
+        <h1>تسجيل الدخول</h1>
         {error && <div className="admin-error" role="alert">{error}</div>}
         <label>البريد الإلكتروني<input type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
         <label>كلمة المرور<input type="password" autoComplete="current-password" minLength={12} value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
         <button className="admin-submit" type="submit" disabled={busy}>{busy ? "جارٍ التحقق..." : "تسجيل الدخول"} <ChevronLeft size={17} /></button>
-        <a className="back-home" href="/">العودة إلى المعرض</a>
       </form>
-      <small className="login-footnote">لا يوجد تسجيل عام. يُنشأ حساب المدير من خلال إعداد الخادم.</small>
     </main>
   );
 
@@ -195,8 +299,34 @@ export default function AdminDashboard() {
     <main className="simple-admin">
       <header className="simple-admin-header">
         <a href="/" className="simple-admin-brand"><Palette size={25} /> بصمة فن</a>
+        <div className="teacher-status">
+          <span className={`teacher-live is-${realtime}`} role="status">
+            <i aria-hidden="true" />{realtime === "live" ? "متصل مباشرة" : realtime === "connecting" ? "جارٍ الاتصال..." : "غير متصل"}
+          </span>
+          {visitorCount !== null && <span className="teacher-visitors"><Users size={15} aria-hidden="true" /> {visitorCount} زائر</span>}
+          {notifyState === "default" && <button type="button" className="teacher-bell" onClick={() => void turnOnNotifications()} aria-label="تفعيل الإشعارات"><Bell size={18} /></button>}
+          {notifyState === "granted" && <span className="teacher-bell is-on" title="الإشعارات مفعّلة" role="img" aria-label="الإشعارات مفعّلة"><BellRing size={18} aria-hidden="true" /></span>}
+        </div>
         <button type="button" onClick={logout} disabled={busy || uploading}><LogOut size={18} /> تسجيل الخروج</button>
       </header>
+      <div className="teacher-toasts" aria-live="polite">
+        {toasts.map((toast) => <div key={toast.id} className={`teacher-toast is-${toast.type}`}>
+          <span className="teacher-toast-icon" aria-hidden="true">{toast.type === "visit" ? <Users size={18} /> : <MessageCircle size={18} />}</span>
+          <span className="teacher-toast-copy"><strong>{toast.title}</strong><small>{toast.body}</small></span>
+          <button type="button" onClick={() => setToasts((items) => items.filter((item) => item.id !== toast.id))} aria-label="إغلاق"><X size={16} /></button>
+        </div>)}
+      </div>
+      {notifyPrompt && <div className="teacher-prompt-backdrop" role="presentation">
+        <section className="teacher-prompt" role="dialog" aria-modal="true" aria-labelledby="notify-title">
+          <span className="teacher-prompt-icon" aria-hidden="true"><BellRing size={30} /></span>
+          <h2 id="notify-title">تفعيل الإشعارات</h2>
+          <p>مرحباً أستاذ غيلان، فعّل الإشعارات لتصلك تنبيهات عند كل زيارة جديدة للمعرض وعند كتابة الزوار لآرائهم، حتى عندما يكون التطبيق مغلقاً.</p>
+          <div className="teacher-prompt-actions">
+            <button type="button" className="admin-submit" onClick={() => void turnOnNotifications()}>تفعيل الإشعارات</button>
+            <button type="button" className="teacher-prompt-later" onClick={laterNotifications}>لاحقاً</button>
+          </div>
+        </section>
+      </div>}
       <section className="simple-admin-content">
         <h1>الأعمال الفنية</h1>
         {error && <div className="admin-error" role="alert">{error}</div>}

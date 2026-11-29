@@ -10,6 +10,7 @@ import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { AdminRoleGuard } from "../auth/admin-role.guard";
 import { PrismaService } from "../prisma.service";
 import { CloudinaryService } from "../media/cloudinary.service";
+import { NotificationsService } from "../notifications/notifications.service";
 import {
   CreateArtworkDto, CreateCategoryDto, CreateProjectDto, CreateStudentDto, UpdateArtworkDto,
   UpdateCategoryDto, UpdateProjectDto, UpdateStudentDto, UpdateWebsiteSettingsDto, CreateGradeDto,
@@ -38,7 +39,7 @@ function makeUniqueSlug(input: string) {
 @ApiTags("public gallery")
 @Controller("public")
 export class PublicContentController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly notifications: NotificationsService) {}
 
   @Post("visits")
   async visit() {
@@ -46,6 +47,7 @@ export class PublicContentController {
       INSERT INTO "VisitorCounter" ("id", "count") VALUES ('main', 1)
       ON CONFLICT ("id") DO UPDATE SET "count" = "VisitorCounter"."count" + 1
       RETURNING "count"`;
+    this.notifications.visit(Number(rows[0].count));
     return rows[0];
   }
 
@@ -67,10 +69,12 @@ export class PublicContentController {
   @Throttle({ default: { limit: 3, ttl: 60_000 } })
   @Post("feedback")
   async submitFeedback(@Body() body: CreateFeedbackDto) {
-    return this.prisma.visitorFeedback.create({
+    const created = await this.prisma.visitorFeedback.create({
       data: { ...body, approved: true },
       select: { id: true, name: true, message: true, createdAt: true },
     });
+    this.notifications.feedback(created.name, created.message);
+    return created;
   }
 
   @Get("gallery")

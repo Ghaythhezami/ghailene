@@ -27,6 +27,21 @@ model AdminUser {
   active       Boolean   @default(true)
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
+  pushSubscriptions PushSubscription[]
+}
+
+/// Browser push endpoint of a signed-in teacher's device (Web Push / VAPID).
+model PushSubscription {
+  id          String    @id @default(cuid())
+  endpoint    String    @unique
+  p256dh      String
+  auth        String
+  adminUserId String
+  adminUser   AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([adminUserId])
 }
 
 model Grade {

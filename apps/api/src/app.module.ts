@@ -7,6 +7,7 @@ import { AuthModule } from "./auth/auth.module";
 import { ContentModule } from "./content/content.module";
 import { HealthController } from "./health.controller";
 import { MediaModule } from "./media/media.module";
+import { NotificationsModule } from "./notifications/notifications.module";
 import { PrismaModule } from "./prisma.module";
 
 const environmentSchema = z.object({
@@ -16,6 +17,10 @@ const environmentSchema = z.object({
   API_PORT: z.coerce.number().int().positive().default(4000),
   PORT: z.coerce.number().int().positive().optional(),
   WEB_ORIGIN: z.string().default("http://localhost:3000"),
+  ADMIN_QUICK_PIN: z.string().regex(/^\d{4,8}$/).default("2026"),
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  VAPID_SUBJECT: z.string().optional(),
 });
 
 @Module({
@@ -30,6 +35,7 @@ const environmentSchema = z.object({
     AuthModule,
     ContentModule,
     MediaModule,
+    NotificationsModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
