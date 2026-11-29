@@ -328,3 +328,21 @@
 .simple-admin-header .teacher-notify-actions button.is-primary { border: 0; background: linear-gradient(150deg, #8b5cf6, #6332a4); color: #fff; }
 .simple-admin-header .teacher-notify-actions button:disabled { opacity: .6; cursor: default; }
 .teacher-notify-message { min-height: 18px; margin: 8px 0 0; color: #5b4a7a; font-size: 12.5px; text-align: center; }
+
+/* Saved notifications: infinite-scroll history with exact times */
+.teacher-history-head { display: flex; align-items: center; justify-content: space-between; margin: 12px 0 6px; padding-top: 10px; border-top: 1px solid #eee6fb; font-size: 14px; font-weight: 800; }
+.teacher-history-live { display: inline-flex; align-items: center; gap: 5px; color: #138a5e; font-size: 11px; font-weight: 800; }
+.teacher-history-live i { width: 7px; height: 7px; border-radius: 50%; background: #22b573; box-shadow: 0 0 0 0 #22b57399; animation: teacher-live-pulse 1.8s ease-out infinite; }
+.teacher-history { max-height: 240px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.teacher-history ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.teacher-history li { display: flex; gap: 8px; padding: 9px 10px; border-radius: 13px; background: #faf7ff; }
+.teacher-history li.is-visit { background: #f1fbfb; }
+.teacher-history-icon { display: grid; width: 28px; height: 28px; flex: 0 0 28px; place-items: center; border-radius: 50%; background: #e7fbf3; color: #138a5e; }
+.teacher-history li.is-feedback .teacher-history-icon { background: #f3ecff; color: #6332a4; }
+.teacher-history-copy { display: grid; gap: 2px; min-width: 0; }
+.teacher-history-copy strong { font-size: 13px; color: #2b2347; }
+.teacher-history-copy small { color: #5b4a7a; font-size: 12.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.teacher-history-copy time { color: #8a84a0; font-size: 11px; font-weight: 700; }
+.teacher-history-empty { margin: 4px 2px; color: #8a84a0; font-size: 12.5px; line-height: 1.6; }
+.teacher-history-more { margin: 8px 0 2px; color: #8a84a0; font-size: 12px; text-align: center; }
+.simple-admin-header .teacher-history-retry { width: 100%; margin-top: 6px; min-height: 40px; border: 1px solid #e6b9b9; border-radius: 12px; background: #fff; color: #c0533a; font-size: 13px; }

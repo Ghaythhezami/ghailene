@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Post, Req, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Post, Query, Req, UseGuards } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
 import { Type } from "class-transformer";
@@ -7,6 +7,7 @@ import type { Request } from "express";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import type { AdminIdentity } from "../auth/jwt-auth.guard";
 import { EmailService } from "./email.service";
+import { NotificationsService } from "./notifications.service";
 import { PushService } from "./push.service";
 import { RealtimeService } from "./realtime.service";
 
@@ -34,7 +35,14 @@ export class NotificationsController {
     private readonly realtime: RealtimeService,
     private readonly push: PushService,
     private readonly email: EmailService,
+    private readonly notifications: NotificationsService,
   ) {}
+
+  /** Saved alerts, newest first, for the teacher's infinite-scroll history. */
+  @Get("history")
+  history(@Query("cursor") cursor?: string, @Query("limit") limit = "20") {
+    return this.notifications.history(cursor?.trim() || undefined, Number.parseInt(limit, 10) || 20);
+  }
 
   /** Single-use, 30-second ticket for opening the teacher WebSocket. */
   @Post("ticket")

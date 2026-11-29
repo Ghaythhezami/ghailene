@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AdminRequestError, adminRequest } from "./admin-api";
 
-export type TeacherEvent = { type: "visit" | "feedback"; title: string; body: string; count?: number; at: string };
+export type TeacherEvent = { type: "visit" | "feedback"; id?: string; title: string; body: string; count?: number; at: string };
 export type RealtimeStatus = "connecting" | "live" | "offline";
 
 /** WebSocket endpoint on the API host (Vercel rewrites cannot proxy WebSockets). */

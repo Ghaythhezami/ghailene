@@ -187,6 +187,18 @@ model WebsiteSettings {
   updatedAt           DateTime @updatedAt
 }
 
+/// A saved teacher alert (a gallery visit or a visitor comment), newest first, for the history list.
+model TeacherNotification {
+  id        String   @id @default(cuid())
+  type      String
+  title     String
+  body      String
+  count     Int?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt, id])
+}
+
 model VisitorCounter {
   id    String @id @default("main")
   count Int    @default(0)

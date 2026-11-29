@@ -14,7 +14,7 @@ const HEARTBEAT_MS = 30_000;
 
 type TicketClaims = { sub: string; purpose: "realtime"; jti: string };
 type TrackedSocket = WebSocket & { isAlive?: boolean; adminId?: string };
-export type RealtimeEvent = { type: "visit" | "feedback" | "hello"; title?: string; body?: string; count?: number; at: string };
+export type RealtimeEvent = { type: "visit" | "feedback" | "hello"; id?: string; title?: string; body?: string; count?: number; at: string };
 
 /**
  * Teacher-only WebSocket channel at /api/realtime.

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChangeEvent, FormEvent, useCallback, useEffect, useState } from "react";
+import { ChangeEvent, FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Bell, BellOff, BellRing, ChevronLeft, Image as ImageIcon, LogOut, MessageCircle, Palette, Quote, Save, Trash2, Upload, Users, X } from "lucide-react";
 import { AdminRequestError, adminRequest } from "@/lib/admin-api";
 import { compressImage } from "@/lib/compress-image";
@@ -17,7 +17,18 @@ const UNLOCKED = "basmat-teacher-unlocked";
 const PROMPT_DISMISSED = "basmat-notify-later";
 
 type Phase = "checking" | "login" | "locked" | "ready";
-type Toast = TeacherEvent & { id: number };
+type Toast = TeacherEvent & { key: number };
+type NotificationRow = { id: string; type: "visit" | "feedback"; title: string; body: string; count: number | null; createdAt: string };
+
+const whenFormatter = typeof Intl !== "undefined" ? new Intl.DateTimeFormat("ar", { dateStyle: "medium", timeStyle: "medium" }) : null;
+function formatWhen(iso: string) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  try { return whenFormatter ? whenFormatter.format(date) : date.toLocaleString(); } catch { return date.toLocaleString(); }
+}
+function withoutGreeting(body: string) {
+  return body.replace(/^مرحباً أستاذ غيلان،\s*/, "");
+}
 
 function readStorage(storage: "local" | "session", key: string) {
   try { return (storage === "local" ? localStorage : sessionStorage).getItem(key); } catch { return null; }
@@ -48,6 +59,12 @@ export default function AdminDashboard() {
   const authenticated = phase === "ready";
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [visitorCount, setVisitorCount] = useState<number | null>(null);
+  const [history, setHistory] = useState<NotificationRow[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState(false);
+  const historyCursor = useRef<string | null>(null);
+  const historyDone = useRef(false);
+  const historyListRef = useRef<HTMLDivElement>(null);
   const [notifyPrompt, setNotifyPrompt] = useState(false);
   const [notifyState, setNotifyState] = useState<NotificationPermission | "unsupported">("default");
   const [notifyPanel, setNotifyPanel] = useState(false);
@@ -59,10 +76,19 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     if (!notifyPanel) return;
+    void loadHistory(true);
     function onKey(event: KeyboardEvent) { if (event.key === "Escape") setNotifyPanel(false); }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
+  // Refresh the list each time the panel opens; loadHistory is stable enough for this.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [notifyPanel]);
+
+  function onHistoryScroll() {
+    const list = historyListRef.current;
+    if (!list || historyLoading || historyDone.current) return;
+    if (list.scrollTop + list.clientHeight >= list.scrollHeight - 48) void loadHistory(false);
+  }
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [categories, setCategories] = useState<Category[]>([]);
@@ -246,12 +272,42 @@ export default function AdminDashboard() {
     setNotifyPrompt(false);
   }
 
+  const loadHistory = useCallback(async (reset: boolean) => {
+    if (historyLoading && !reset) return;
+    if (!reset && historyDone.current) return;
+    setHistoryLoading(true);
+    setHistoryError(false);
+    const cursor = reset ? undefined : historyCursor.current ?? undefined;
+    try {
+      const params = new URLSearchParams({ limit: "20" });
+      if (cursor) params.set("cursor", cursor);
+      const page = await adminRequest<{ items: NotificationRow[]; nextCursor: string | null }>(`/admin/notifications/history?${params}`);
+      historyCursor.current = page.nextCursor;
+      historyDone.current = !page.nextCursor;
+      setHistory((rows) => {
+        const seen = new Set(reset ? [] : rows.map((row) => row.id));
+        const merged = reset ? [] : [...rows];
+        for (const row of page.items) if (!seen.has(row.id)) { seen.add(row.id); merged.push(row); }
+        return merged;
+      });
+    } catch (loadError) {
+      if (loadError instanceof AdminRequestError && loadError.status === 401) requireLogin();
+      else setHistoryError(true);
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [historyLoading, requireLogin]);
+
   const onRealtime = useCallback((event: TeacherEvent) => {
-    const id = Date.now() + Math.random();
-    setToasts((items) => [{ ...event, id }, ...items].slice(0, 3));
-    setTimeout(() => setToasts((items) => items.filter((item) => item.id !== id)), 7000);
+    const key = Date.now() + Math.random();
+    setToasts((items) => [{ ...event, key }, ...items].slice(0, 3));
+    setTimeout(() => setToasts((items) => items.filter((item) => item.key !== key)), 7000);
     if (event.type === "visit" && typeof event.count === "number") setVisitorCount(event.count);
     if (event.type === "feedback") void load();
+    if (event.id) {
+      const row: NotificationRow = { id: event.id, type: event.type, title: event.title, body: event.body, count: event.count ?? null, createdAt: event.at };
+      setHistory((rows) => (rows.some((item) => item.id === row.id) ? rows : [row, ...rows]));
+    }
   }, [load]);
   const realtime = useTeacherRealtime(authenticated, onRealtime, requireLogin);
 
@@ -274,6 +330,7 @@ export default function AdminDashboard() {
       await disablePushNotifications();
       await adminRequest("/auth/logout", { method: "POST" });
       requireLogin(); setArtworks([]); setEditing(null); clearPhoto(); setToasts([]);
+      setHistory([]); historyCursor.current = null; historyDone.current = false; setNotifyPanel(false);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "تعذر إنهاء الجلسة.");
     } finally { setBusy(false); }
@@ -405,6 +462,23 @@ export default function AdminDashboard() {
                   {notificationsOn && <button type="button" disabled={notifyBusy} onClick={() => void turnOffNotifications()}><BellOff size={16} aria-hidden="true" /> إيقاف على هذا الجهاز</button>}
                 </div>
                 <p className="teacher-notify-message" role="status">{notifyBusy ? "جارٍ التنفيذ..." : notifyMessage}</p>
+                <div className="teacher-history-head"><strong>سجل الإشعارات</strong>{realtime === "live" && <span className="teacher-history-live"><i aria-hidden="true" />مباشر</span>}</div>
+                <div className="teacher-history" ref={historyListRef} onScroll={onHistoryScroll}>
+                  {history.length === 0 && !historyLoading && !historyError && <p className="teacher-history-empty">لا توجد إشعارات بعد. ستظهر هنا كل زيارة ورأي جديد مع وقته بالضبط.</p>}
+                  <ul>
+                    {history.map((row) => <li key={row.id} className={`is-${row.type}`}>
+                      <span className="teacher-history-icon" aria-hidden="true">{row.type === "visit" ? <Users size={15} /> : <MessageCircle size={15} />}</span>
+                      <div className="teacher-history-copy">
+                        <strong>{row.type === "visit" ? "زيارة جديدة للمعرض" : "رأي جديد من زائر"}</strong>
+                        <small>{withoutGreeting(row.body)}</small>
+                        <time dateTime={row.createdAt}>{formatWhen(row.createdAt)}</time>
+                      </div>
+                    </li>)}
+                  </ul>
+                  {historyLoading && <p className="teacher-history-more">جارٍ التحميل...</p>}
+                  {historyError && <button type="button" className="teacher-history-retry" onClick={() => void loadHistory(false)}>تعذر التحميل — إعادة المحاولة</button>}
+                  {historyDone.current && history.length > 0 && !historyLoading && <p className="teacher-history-more">— نهاية السجل —</p>}
+                </div>
               </section>
             </>}
           </div>
@@ -412,10 +486,10 @@ export default function AdminDashboard() {
         <button type="button" onClick={logout} disabled={busy || uploading}><LogOut size={18} /> تسجيل الخروج</button>
       </header>
       <div className="teacher-toasts" aria-live="polite">
-        {toasts.map((toast) => <div key={toast.id} className={`teacher-toast is-${toast.type}`}>
+        {toasts.map((toast) => <div key={toast.key} className={`teacher-toast is-${toast.type}`}>
           <span className="teacher-toast-icon" aria-hidden="true">{toast.type === "visit" ? <Users size={18} /> : <MessageCircle size={18} />}</span>
           <span className="teacher-toast-copy"><strong>{toast.title}</strong><small>{toast.body}</small></span>
-          <button type="button" onClick={() => setToasts((items) => items.filter((item) => item.id !== toast.id))} aria-label="إغلاق"><X size={16} /></button>
+          <button type="button" onClick={() => setToasts((items) => items.filter((item) => item.key !== toast.key))} aria-label="إغلاق"><X size={16} /></button>
         </div>)}
       </div>
       {notifyPrompt && <div className="teacher-prompt-backdrop" role="presentation">
