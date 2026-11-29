@@ -1,9 +1,11 @@
 import { PublicationStatus } from "@prisma/client";
 import { Transform, Type } from "class-transformer";
 import {
-  ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsEnum, IsInt, IsOptional, IsString, IsUrl, MaxLength, Min, MinLength,
+  ArrayMaxSize, IsArray, IsBoolean, IsDateString, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUrl, MaxLength, Min, MinLength,
   ValidateNested,
 } from "class-validator";
+
+export const QUOTE_THEMES = ["violet", "sunset", "ocean", "forest", "night", "rose", "paper"] as const;
 
 export class CreateFeedbackDto {
   @Transform(({ value }) => typeof value === "string" ? value.trim() : value)
@@ -49,6 +51,7 @@ export class CreateArtworkDto {
   @IsOptional() @IsBoolean() featured?: boolean;
   @IsOptional() @IsUrl({ require_tld: false }) videoUrl?: string;
   @IsOptional() @IsString() videoPublicId?: string;
+  @IsOptional() @IsIn(QUOTE_THEMES) quoteTheme?: string;
   @IsOptional() @IsEnum(PublicationStatus) status?: PublicationStatus;
   @IsOptional() @IsArray() @ArrayMaxSize(12) @ValidateNested({ each: true }) @Type(() => ArtworkImageDto)
   images?: ArtworkImageDto[];
@@ -67,6 +70,7 @@ export class UpdateArtworkDto {
   @IsOptional() @IsBoolean() featured?: boolean;
   @IsOptional() @IsUrl({ require_tld: false }) videoUrl?: string | null;
   @IsOptional() @IsString() videoPublicId?: string | null;
+  @IsOptional() @IsIn(QUOTE_THEMES) quoteTheme?: string | null;
   @IsOptional() @IsEnum(PublicationStatus) status?: PublicationStatus;
   @IsOptional() @IsArray() @ArrayMaxSize(12) @ValidateNested({ each: true }) @Type(() => ArtworkImageDto)
   images?: ArtworkImageDto[];

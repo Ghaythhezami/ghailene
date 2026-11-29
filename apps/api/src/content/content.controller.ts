@@ -163,6 +163,7 @@ export class PublicContentController {
         title: artwork.title,
         slug: artwork.slug,
         description: artwork.description,
+        quoteTheme: artwork.quoteTheme,
         studentDisplayName: artwork.student ? (artwork.student.anonymous ? "فنان من الابتكارية" : artwork.student.fullName) : "",
         gradeName: artwork.student?.grade.name ?? null,
         category: {

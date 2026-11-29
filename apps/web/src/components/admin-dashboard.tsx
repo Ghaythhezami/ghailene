@@ -5,6 +5,7 @@ import { Bell, BellOff, BellRing, ChevronLeft, Image as ImageIcon, LogOut, Messa
 import { AdminRequestError, adminRequest } from "@/lib/admin-api";
 import { compressImage } from "@/lib/compress-image";
 import { PinLock } from "@/components/pin-lock";
+import { QUOTE_THEMES, QUOTE_THEME_IDS } from "@/components/gallery-story";
 import {
   disablePushNotifications, enablePushNotifications, pushSupported, syncPushSubscription, useTeacherRealtime,
   type TeacherEvent,
@@ -47,6 +48,7 @@ type Artwork = {
   id: string;
   title: string;
   description: string | null;
+  quoteTheme: string | null;
   categoryId: string;
   sortOrder: number | null;
   images: Array<{ url: string; publicId: string; alt: string | null; sortOrder: number }>;
@@ -107,6 +109,7 @@ export default function AdminDashboard() {
   const [contentKind, setContentKind] = useState<"photo" | "quote">("photo");
   const [quoteText, setQuoteText] = useState("");
   const [quoteAuthor, setQuoteAuthor] = useState("");
+  const [quoteBg, setQuoteBg] = useState("violet");
   const pulseSelected = categories.find((category) => category.id === formCategoryId)?.slug === "pulse";
   const quoteMode = pulseSelected && contentKind === "quote";
 
@@ -116,6 +119,7 @@ export default function AdminDashboard() {
     setContentKind(isQuote ? "quote" : "photo");
     setQuoteText(isQuote ? editing?.description ?? "" : "");
     setQuoteAuthor(isQuote ? editing?.title ?? "" : "");
+    setQuoteBg(editing?.quoteTheme && QUOTE_THEME_IDS.includes(editing.quoteTheme) ? editing.quoteTheme : "violet");
   }, [editing]);
 
   useEffect(() => {
@@ -346,6 +350,7 @@ export default function AdminDashboard() {
         const quotePayload = {
           title: quoteAuthor.trim(),
           description: quoteText.trim(),
+          quoteTheme: quoteBg,
           categoryId: formCategoryId,
           sortOrder: Number(data.get("sortOrder")),
           ...(editing ? {} : { status: "PUBLISHED" }),
@@ -518,15 +523,23 @@ export default function AdminDashboard() {
             {quoteMode ? <>
               <label className="admin-quote-field">نص الاقتباس<textarea name="quote" value={quoteText} onChange={(event) => setQuoteText(event.target.value)} maxLength={300} rows={4} placeholder="مثال: الفن هو الكذبة التي تجعلنا ندرك الحقيقة." required /></label>
               <label>صاحب الاقتباس<input name="title" value={quoteAuthor} onChange={(event) => setQuoteAuthor(event.target.value)} maxLength={80} placeholder="مثال: بابلو بيكاسو" required /></label>
+              <div className="admin-theme-field">
+                <span className="admin-theme-label">خلفية الاقتباس</span>
+                <div className="admin-theme-swatches" role="radiogroup" aria-label="خلفية الاقتباس">
+                  {QUOTE_THEMES.map((theme) => <button key={theme.id} type="button" role="radio" aria-checked={quoteBg === theme.id} aria-label={theme.name} title={theme.name} className={`admin-swatch theme-${theme.id} ${quoteBg === theme.id ? "is-active" : ""}`} onClick={() => setQuoteBg(theme.id)}><span aria-hidden="true">“</span><em>{theme.name}</em></button>)}
+                </div>
+              </div>
             </> : <label>عنوان العمل<input name="title" defaultValue={editing?.title ?? ""} required /></label>}
             <label>ترتيب العرض<input type="number" name="sortOrder" min="0" step="1" defaultValue={editing?.sortOrder ?? 0} required /></label>
             {!quoteMode && <label className="upload-field"><Upload size={19} /><span>اختر صورة</span><input type="file" name="photo" accept="image/jpeg,image/png,image/webp" onChange={choosePhoto} disabled={busy || uploading} required={!editing?.images.length} /></label>}
           </div>
-          {quoteMode && <figure className="admin-quote-preview" aria-label="معاينة الاقتباس">
-            <span aria-hidden="true">“</span>
-            <blockquote>{quoteText.trim() || "اكتب الاقتباس ليظهر هنا كما سيراه الزوار"}</blockquote>
-            <figcaption>{quoteAuthor.trim() ? `— ${quoteAuthor.trim()}` : "— صاحب الاقتباس"}</figcaption>
-          </figure>}
+          {quoteMode && <div className="admin-quote-stage" aria-label="معاينة الاقتباس">
+            <figure className={`art-quote-card theme-${quoteBg}`}>
+              <span className="art-quote-mark" aria-hidden="true">“</span>
+              <blockquote>{quoteText.trim() || "اكتب الاقتباس ليظهر هنا كما سيراه الزوار"}</blockquote>
+              <figcaption>— {quoteAuthor.trim() || "صاحب الاقتباس"}</figcaption>
+            </figure>
+          </div>}
           {!quoteMode && (previewUrl || editing?.images[0]) && <div className="admin-photo-preview">
             <img src={previewUrl || editing?.images[0]?.url} alt="معاينة الصورة" />
             <div>

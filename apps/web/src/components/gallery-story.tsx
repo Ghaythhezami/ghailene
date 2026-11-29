@@ -18,8 +18,24 @@ export function isArtQuote(artwork: PublicArtwork | null | undefined) {
   return Boolean(artwork && !artwork.images.length && !artwork.videoUrl && artwork.description?.trim());
 }
 
+export const QUOTE_THEMES = [
+  { id: "violet", name: "بنفسجي" },
+  { id: "sunset", name: "غروب" },
+  { id: "ocean", name: "محيط" },
+  { id: "forest", name: "غابة" },
+  { id: "rose", name: "وردي" },
+  { id: "night", name: "ليل ذهبي" },
+  { id: "paper", name: "ورقي" },
+] as const;
+export const QUOTE_THEME_IDS: string[] = QUOTE_THEMES.map((theme) => theme.id);
+
+export function quoteTheme(artwork: PublicArtwork | null | undefined) {
+  const theme = artwork?.quoteTheme;
+  return theme && (QUOTE_THEME_IDS as readonly string[]).includes(theme) ? theme : "violet";
+}
+
 export function QuoteCard({ artwork, compact = false }: { artwork: PublicArtwork; compact?: boolean }) {
-  return <figure className={`art-quote-card ${compact ? "is-compact" : ""}`}>
+  return <figure className={`art-quote-card theme-${quoteTheme(artwork)} ${compact ? "is-compact" : ""}`}>
     <span className="art-quote-mark" aria-hidden="true">“</span>
     <blockquote>{artwork.description}</blockquote>
     {!compact && artwork.title && <figcaption>— {artwork.title}</figcaption>}

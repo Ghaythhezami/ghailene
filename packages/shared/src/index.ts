@@ -14,6 +14,7 @@ export interface PublicArtwork {
   title: string;
   slug: string;
   description?: string | null;
+  quoteTheme?: string | null;
   studentDisplayName: string;
   gradeName?: string | null;
   category: PublicCategory;

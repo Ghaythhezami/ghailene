@@ -346,3 +346,36 @@
 .teacher-history-empty { margin: 4px 2px; color: #8a84a0; font-size: 12.5px; line-height: 1.6; }
 .teacher-history-more { margin: 8px 0 2px; color: #8a84a0; font-size: 12px; text-align: center; }
 .simple-admin-header .teacher-history-retry { width: 100%; margin-top: 6px; min-height: 40px; border: 1px solid #e6b9b9; border-radius: 12px; background: #fff; color: #c0533a; font-size: 13px; }
+
+/* Quote background chooser + live preview */
+.admin-theme-field { grid-column: 1 / -1; display: grid; gap: 7px; }
+.admin-theme-label { font-size: 13px; font-weight: 800; color: #6332a4; }
+.admin-theme-swatches { display: flex; flex-wrap: wrap; gap: 9px; }
+.admin-swatch {
+  display: grid;
+  width: 62px;
+  height: 58px;
+  place-items: center;
+  gap: 1px;
+  padding: 0;
+  border: 2px solid #0000;
+  border-radius: 15px;
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 2px 6px #0002;
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.admin-swatch > span { font: 700 24px/0.7 Georgia, serif; }
+.admin-swatch > em { font-size: 10px; font-style: normal; font-weight: 800; }
+.admin-swatch:hover { transform: translateY(-2px); }
+.admin-swatch.is-active { border-color: #fff; box-shadow: 0 0 0 3px #6332a4, 0 4px 10px #0003; transform: translateY(-2px); }
+.admin-swatch:focus-visible { outline: 3px solid #6332a4; outline-offset: 2px; }
+.admin-swatch.theme-violet { background: linear-gradient(155deg, #4b1f8f, #6d35c9 50%, #2d2a8c); }
+.admin-swatch.theme-sunset { background: linear-gradient(150deg, #ff6b6b, #f06595 52%, #cc5de8); }
+.admin-swatch.theme-ocean { background: linear-gradient(160deg, #15aabf, #1971c2 58%, #0b3d91); }
+.admin-swatch.theme-forest { background: linear-gradient(160deg, #37b24d, #2b8a3e 55%, #1b4332); }
+.admin-swatch.theme-rose { background: linear-gradient(160deg, #f783ac, #e64980 55%, #a61e4d); }
+.admin-swatch.theme-night { background: linear-gradient(160deg, #1b2440, #0f1b2e); color: #e3c06a; }
+.admin-swatch.theme-paper { background: repeating-linear-gradient(#fdf6e3 0 7px, #efe4c4 7px 8px); color: #c0392b; }
+.admin-quote-stage { height: 210px; margin: 14px 0; border-radius: 20px; overflow: hidden; box-shadow: 0 8px 20px #0002; }
+.admin-quote-stage .art-quote-card { border-radius: 20px; }

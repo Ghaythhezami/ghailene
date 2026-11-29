@@ -122,6 +122,7 @@ model Artwork {
   featured        Boolean           @default(false)
   videoUrl        String?
   videoPublicId   String?
+  quoteTheme      String?
   studentId       String?
   categoryId      String
   projectId       String?

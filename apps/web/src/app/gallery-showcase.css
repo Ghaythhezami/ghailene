@@ -316,18 +316,27 @@
   gap: clamp(8px, 2vh, 18px);
   padding: clamp(18px, 6%, 48px) clamp(16px, 8%, 56px);
   overflow: hidden;
-  background:
-    radial-gradient(circle at 85% 12%, #f7c9ff55, transparent 38%),
-    radial-gradient(circle at 10% 90%, #5fe0e255, transparent 42%),
-    linear-gradient(155deg, #4b1f8f, #6d35c9 48%, #2d2a8c);
-  color: #fff;
+  /* Theme-driven; defaults to violet. A chosen background sets these on the element. */
+  --q-bg: radial-gradient(circle at 85% 12%, #f7c9ff55, transparent 38%), radial-gradient(circle at 10% 90%, #5fe0e255, transparent 42%), linear-gradient(155deg, #4b1f8f, #6d35c9 48%, #2d2a8c);
+  --q-ink: #fff;
+  --q-accent: #ffd85a;
+  --q-bubble: #ffffff1f;
+  --q-cap-bg: #ffffff1a;
+  background: var(--q-bg);
+  color: var(--q-ink);
   text-align: center;
   direction: rtl;
 }
+.art-quote-card.theme-sunset { --q-bg: radial-gradient(circle at 82% 10%, #ffe3a855, transparent 40%), linear-gradient(150deg, #ff6b6b, #f06595 52%, #cc5de8); --q-accent: #fff3bf; }
+.art-quote-card.theme-ocean { --q-bg: radial-gradient(circle at 85% 12%, #a5f3fc55, transparent 42%), linear-gradient(160deg, #15aabf, #1971c2 58%, #0b3d91); --q-accent: #c3fae8; }
+.art-quote-card.theme-forest { --q-bg: radial-gradient(circle at 15% 12%, #d8f5a255, transparent 40%), linear-gradient(160deg, #37b24d, #2b8a3e 55%, #1b4332); --q-accent: #ffe066; }
+.art-quote-card.theme-rose { --q-bg: radial-gradient(circle at 85% 12%, #ffdeeb66, transparent 42%), linear-gradient(160deg, #f783ac, #e64980 55%, #a61e4d); --q-accent: #fff0f6; }
+.art-quote-card.theme-night { --q-bg: repeating-conic-gradient(from 45deg, #c9a2530f 0 25%, transparent 0 50%) 0 0 / 30px 30px, linear-gradient(160deg, #1b2440, #0f1b2e); --q-ink: #f3e3b5; --q-accent: #e3c06a; --q-bubble: #c9a2531f; --q-cap-bg: #c9a25322; }
+.art-quote-card.theme-paper { --q-bg: radial-gradient(circle at 88% 10%, #ffffff, transparent 45%), repeating-linear-gradient(#fdf6e3 0 30px, #efe4c4 30px 31px); --q-ink: #4b3a16; --q-accent: #c0392b; --q-bubble: #c0392b14; --q-cap-bg: #c0392b14; }
 .art-quote-card::before, .art-quote-card::after {
   position: absolute;
   border-radius: 50%;
-  background: #ffffff12;
+  background: var(--q-bubble);
   content: "";
   pointer-events: none;
 }
@@ -337,7 +346,7 @@
   position: relative;
   z-index: 1;
   height: .55em;
-  color: #ffd85a;
+  color: var(--q-accent);
   font-family: Georgia, "Times New Roman", serif;
   font-size: clamp(64px, 13vh, 130px);
   line-height: 1;
@@ -359,10 +368,10 @@
   position: relative;
   z-index: 1;
   padding: 5px 16px;
-  border: 1px solid #ffd85a88;
+  border: 1px solid color-mix(in srgb, var(--q-accent) 65%, transparent);
   border-radius: 30px;
-  background: #ffffff1a;
-  color: #ffe9a3;
+  background: var(--q-cap-bg);
+  color: var(--q-accent);
   font-size: clamp(13px, min(3.6vw, 2.1vh), 19px);
   font-weight: 800;
 }
@@ -376,7 +385,7 @@
   -webkit-line-clamp: 4;
 }
 
-.museum-app-story .story-main-image.is-quote { background: #4b1f8f; }
+.museum-app-story .story-main-image.is-quote { background: #2d2a3e; }
 .museum-app-story .story-neighbor .art-quote-card { position: absolute; inset: 0; }
 
 /* Section look: violet frames and timer */
