@@ -277,3 +277,28 @@
   .museum-tile-live i, .story-timer::after { animation: none; }
   .story-arrow-button { transition: none; }
 }
+
+/* Caption under the artwork: show the full student name and title (wrap, never "…") */
+.museum-app-story .story-copy {
+  right: 8%;
+  left: 8%;
+  height: auto;
+  min-height: 44px;
+  max-height: 34%;
+  padding: 5px 12px;
+  border-radius: 18px;
+}
+.museum-app-story .story-copy > div { min-width: 0; flex: 1; overflow: visible; }
+.museum-app-story .story-copy h3,
+.museum-app-story .story-copy small {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+.museum-app-story .story-copy small { font-size: clamp(11px, min(3.2vw, 1.7vh), 15px); }
+.museum-app-story .story-copy h3 { margin: 1px 0 0; font-size: clamp(12px, min(3.6vw, 1.9vh), 17px); }
+
+/* Header section name: wrap instead of "…" */
+.museum-app-story .gallery-category-heading strong { overflow: visible; text-overflow: clip; white-space: normal; text-align: center; }
