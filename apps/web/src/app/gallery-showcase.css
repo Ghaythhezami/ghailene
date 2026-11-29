@@ -390,3 +390,18 @@
 .dialog-image .art-quote-card { position: absolute; inset: 0; border-radius: inherit; }
 
 @media (prefers-reduced-motion: reduce) { .art-quote-card blockquote { text-wrap: wrap; } }
+
+/* Menu: just the teacher login */
+.museum-tools-dialog { width: min(340px, calc(100vw - 32px)); }
+.museum-tools-actions > a.museum-tools-login {
+  min-height: 52px;
+  margin-top: 4px;
+  border: 0;
+  border-radius: 14px;
+  background: linear-gradient(150deg, #2fc3cf, #0b8e9c);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 800;
+  box-shadow: 0 6px 16px #0b8e9c55;
+}
+.museum-tools-actions > a.museum-tools-login:focus-visible { outline: 3px solid #ffd85a; outline-offset: 2px; }

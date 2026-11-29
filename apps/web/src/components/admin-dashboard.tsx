@@ -1,7 +1,7 @@
 "use client";
 
 import { ChangeEvent, FormEvent, useCallback, useEffect, useState } from "react";
-import { Bell, BellRing, ChevronLeft, Image as ImageIcon, LogOut, MessageCircle, Palette, Quote, Save, Trash2, Upload, Users, X } from "lucide-react";
+import { Bell, BellOff, BellRing, ChevronLeft, Image as ImageIcon, LogOut, MessageCircle, Palette, Quote, Save, Trash2, Upload, Users, X } from "lucide-react";
 import { AdminRequestError, adminRequest } from "@/lib/admin-api";
 import { compressImage } from "@/lib/compress-image";
 import { PinLock } from "@/components/pin-lock";
@@ -50,6 +50,19 @@ export default function AdminDashboard() {
   const [visitorCount, setVisitorCount] = useState<number | null>(null);
   const [notifyPrompt, setNotifyPrompt] = useState(false);
   const [notifyState, setNotifyState] = useState<NotificationPermission | "unsupported">("default");
+  const [notifyPanel, setNotifyPanel] = useState(false);
+  const [notifyBusy, setNotifyBusy] = useState(false);
+  const [notifyMessage, setNotifyMessage] = useState("");
+  const [pushSubscribed, setPushSubscribed] = useState<boolean | null>(null);
+  const [serverNotify, setServerNotify] = useState<{ pushConfigured: boolean; emailConfigured: boolean } | null>(null);
+  const notificationsOn = notifyState === "granted" && pushSubscribed === true;
+
+  useEffect(() => {
+    if (!notifyPanel) return;
+    function onKey(event: KeyboardEvent) { if (event.key === "Escape") setNotifyPanel(false); }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [notifyPanel]);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [categories, setCategories] = useState<Category[]>([]);
@@ -175,10 +188,15 @@ export default function AdminDashboard() {
   // Notifications: ask once per app session, and keep this device registered when already allowed.
   useEffect(() => {
     if (!authenticated) return;
+    void adminRequest<{ pushConfigured: boolean; emailConfigured: boolean }>("/admin/notifications/status")
+      .then(setServerNotify)
+      .catch((statusError: unknown) => console.warn("Unable to read notification status:", statusError));
     if (!pushSupported()) { setNotifyState("unsupported"); return; }
     setNotifyState(Notification.permission);
     if (Notification.permission === "granted") {
-      void syncPushSubscription().catch((pushError: unknown) => console.warn("Unable to register push notifications:", pushError));
+      void syncPushSubscription()
+        .then(setPushSubscribed)
+        .catch((pushError: unknown) => { setPushSubscribed(false); console.warn("Unable to register push notifications:", pushError); });
     } else if (Notification.permission === "default" && readStorage("session", PROMPT_DISMISSED) !== "1") {
       setNotifyPrompt(true);
     }
@@ -186,15 +204,41 @@ export default function AdminDashboard() {
 
   async function turnOnNotifications() {
     setNotifyPrompt(false);
-    setError(""); setNotice("");
+    setNotifyBusy(true); setNotifyMessage("");
     try {
       const result = await enablePushNotifications();
       setNotifyState(result);
-      if (result === "granted") setNotice("تم تفعيل الإشعارات على هذا الجهاز.");
-      else if (result === "denied") setError("تم رفض الإشعارات. يمكنك السماح بها من إعدادات المتصفح.");
+      if (result === "granted") {
+        const subscribed = await syncPushSubscription();
+        setPushSubscribed(subscribed);
+        setNotifyMessage(subscribed ? "تم تفعيل الإشعارات على هذا الجهاز." : "سُمح بالإشعارات، لكن الخادم غير مهيأ لإرسالها بعد.");
+        if (subscribed) setNotice("تم تفعيل الإشعارات على هذا الجهاز.");
+      } else if (result === "denied") {
+        setNotifyMessage("تم رفض الإشعارات في المتصفح.");
+      }
     } catch (pushError) {
-      setError(pushError instanceof Error ? pushError.message : "تعذر تفعيل الإشعارات.");
-    }
+      setPushSubscribed(false);
+      setNotifyMessage(pushError instanceof Error ? `تعذر تفعيل الإشعارات: ${pushError.message}` : "تعذر تفعيل الإشعارات.");
+    } finally { setNotifyBusy(false); }
+  }
+
+  async function sendTestNotification() {
+    setNotifyBusy(true); setNotifyMessage("");
+    try {
+      const result = await adminRequest<{ pushConfigured: boolean; delivered: number }>("/admin/notifications/test", { method: "POST" });
+      setNotifyMessage(!result.pushConfigured ? "الخادم غير مهيأ لإشعارات الهاتف بعد."
+        : result.delivered ? "تم إرسال إشعار تجريبي، سيظهر خلال ثوانٍ." : "لا يوجد جهاز مسجّل. فعّل الإشعارات أولاً.");
+    } catch (testError) {
+      setNotifyMessage(testError instanceof Error ? testError.message : "تعذر إرسال الإشعار التجريبي.");
+    } finally { setNotifyBusy(false); }
+  }
+
+  async function turnOffNotifications() {
+    setNotifyBusy(true); setNotifyMessage("");
+    await disablePushNotifications();
+    setPushSubscribed(false);
+    setNotifyMessage("تم إيقاف الإشعارات على هذا الجهاز.");
+    setNotifyBusy(false);
   }
 
   function laterNotifications() {
@@ -338,8 +382,32 @@ export default function AdminDashboard() {
             <i aria-hidden="true" />{realtime === "live" ? "متصل مباشرة" : realtime === "connecting" ? "جارٍ الاتصال..." : "غير متصل"}
           </span>
           {visitorCount !== null && <span className="teacher-visitors"><Users size={15} aria-hidden="true" /> {visitorCount} زائر</span>}
-          {notifyState === "default" && <button type="button" className="teacher-bell" onClick={() => void turnOnNotifications()} aria-label="تفعيل الإشعارات"><Bell size={18} /></button>}
-          {notifyState === "granted" && <span className="teacher-bell is-on" title="الإشعارات مفعّلة" role="img" aria-label="الإشعارات مفعّلة"><BellRing size={18} aria-hidden="true" /></span>}
+          <div className="teacher-bell-wrap">
+            <button type="button" className={`teacher-bell ${notificationsOn ? "is-on" : ""}`} onClick={() => { setNotifyMessage(""); setNotifyPanel((open) => !open); }} aria-expanded={notifyPanel} aria-controls="notify-panel" aria-label="إعدادات الإشعارات">
+              {notificationsOn ? <BellRing size={19} aria-hidden="true" /> : notifyState === "denied" || notifyState === "unsupported" ? <BellOff size={19} aria-hidden="true" /> : <Bell size={19} aria-hidden="true" />}
+              {!notificationsOn && <i className="teacher-bell-dot" aria-hidden="true" />}
+            </button>
+            {notifyPanel && <>
+              <button type="button" className="teacher-panel-scrim" aria-label="إغلاق" tabIndex={-1} onClick={() => setNotifyPanel(false)} />
+              <section id="notify-panel" className="teacher-notify-panel" aria-labelledby="notify-panel-title">
+                <div className="teacher-notify-head"><strong id="notify-panel-title">الإشعارات</strong><button type="button" onClick={() => setNotifyPanel(false)} aria-label="إغلاق"><X size={16} /></button></div>
+                <ul className="teacher-notify-status">
+                  <li className={notificationsOn ? "is-ok" : "is-off"}><Bell size={15} aria-hidden="true" />إشعارات هذا الجهاز: <b>{notificationsOn ? "مفعّلة" : notifyState === "denied" ? "محظورة" : notifyState === "unsupported" ? "غير مدعومة" : "غير مفعّلة"}</b></li>
+                  <li className={realtime === "live" ? "is-ok" : "is-off"}><Users size={15} aria-hidden="true" />التنبيهات داخل الصفحة: <b>{realtime === "live" ? "متصلة" : "غير متصلة"}</b></li>
+                  {serverNotify && <li className={serverNotify.emailConfigured ? "is-ok" : "is-off"}><MessageCircle size={15} aria-hidden="true" />تنبيهات البريد: <b>{serverNotify.emailConfigured ? "مفعّلة" : "غير مهيأة"}</b></li>}
+                </ul>
+                {serverNotify && !serverNotify.pushConfigured && <p className="teacher-notify-hint">إشعارات الهاتف غير مهيأة على الخادم بعد: أضف مفاتيح VAPID في إعدادات Render.</p>}
+                {notifyState === "denied" && <p className="teacher-notify-hint">الإشعارات محظورة لهذا الموقع. افتح إعدادات المتصفح ← إعدادات الموقع ← الإشعارات ← السماح، ثم أعد فتح الصفحة.</p>}
+                {notifyState === "unsupported" && <p className="teacher-notify-hint">هذا المتصفح لا يدعم الإشعارات. على iPhone: افتح الموقع في Safari ← مشاركة ← «إضافة إلى الشاشة الرئيسية»، ثم افتح التطبيق من الشاشة الرئيسية.</p>}
+                <div className="teacher-notify-actions">
+                  {(notifyState === "default" || (notifyState === "granted" && !notificationsOn)) && <button type="button" className="is-primary" disabled={notifyBusy} onClick={() => void turnOnNotifications()}><BellRing size={16} aria-hidden="true" /> تفعيل الإشعارات</button>}
+                  {notificationsOn && <button type="button" className="is-primary" disabled={notifyBusy} onClick={() => void sendTestNotification()}>إرسال إشعار تجريبي</button>}
+                  {notificationsOn && <button type="button" disabled={notifyBusy} onClick={() => void turnOffNotifications()}><BellOff size={16} aria-hidden="true" /> إيقاف على هذا الجهاز</button>}
+                </div>
+                <p className="teacher-notify-message" role="status">{notifyBusy ? "جارٍ التنفيذ..." : notifyMessage}</p>
+              </section>
+            </>}
+          </div>
         </div>
         <button type="button" onClick={logout} disabled={busy || uploading}><LogOut size={18} /> تسجيل الخروج</button>
       </header>

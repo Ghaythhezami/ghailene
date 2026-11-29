@@ -5,8 +5,8 @@ import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ArrowUpLeft, BookOpen, ChevronLeft, ChevronRight,
-  CirclePlay, Eye, Filter, Image as ImageIcon, LogIn, Menu,
-  Palette, Pause, Play, Search, Sparkles, Star, UserRound, X,
+  CirclePlay, Eye, Image as ImageIcon, LogIn, Menu,
+  Palette, Sparkles, Star, UserRound, X,
 } from "lucide-react";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import type {
@@ -14,7 +14,6 @@ import type {
 } from "@basmat-fan/shared";
 import { fetchPublicContent } from "@/lib/api";
 import { nextStoryCategory } from "@/lib/gallery-sequence.mjs";
-import { InstallAppButton } from "@/components/install-app-button";
 import { GalleryStory, QuoteCard, isArtQuote } from "@/components/gallery-story";
 import { CinematicIntro } from "@/components/CinematicIntro";
 import { VisitorFeedback } from "@/components/visitor-feedback";
@@ -253,15 +252,6 @@ export default function HomePage() {
     emptyStoryCategories.current.clear();
   }
 
-  function submitSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    resetStoryNavigation();
-    setToolsOpen(false);
-    setActiveView("gallery");
-    setStoryOpen(true);
-    void loadGallery(galleryParams());
-  }
-
   function focusCategories() {
     if (storyOpen && activeView === "gallery") {
       document.querySelector<HTMLButtonElement>(".museum-category-tile")?.focus();
@@ -352,24 +342,9 @@ export default function HomePage() {
         <strong>أقسام المعرض</strong>
       </motion.div>}</AnimatePresence>
       <dialog ref={toolsDialogRef} className="museum-tools-dialog" onCancel={(event) => { event.preventDefault(); setToolsOpen(false); }} onClose={() => setToolsOpen(false)} aria-labelledby="museum-tools-title">
-        <div className="museum-tools-heading"><strong id="museum-tools-title">أدوات المعرض</strong><button onClick={() => setToolsOpen(false)} aria-label="إغلاق"><X size={20} /></button></div>
-        <nav className="museum-tools-nav" aria-label="التنقل الرئيسي">
-          <button className={activeView === "gallery" && !selectedCategory ? "is-active" : ""} onClick={openHome}>الرئيسية</button>
-          <button className={activeView === "gallery" && Boolean(selectedCategory) ? "is-active" : ""} onClick={() => { setToolsOpen(false); focusCategories(); }}>الأقسام</button>
-          <button className={activeView === "projects" ? "is-active" : ""} onClick={() => { setActiveView("projects"); setToolsOpen(false); }}>المشاريع</button>
-          <button className={activeView === "about" ? "is-active" : ""} onClick={() => { setActiveView("about"); setToolsOpen(false); }}>عن المنصة</button>
-        </nav>
+        <div className="museum-tools-heading"><strong id="museum-tools-title">بصمة فن</strong><button onClick={() => setToolsOpen(false)} aria-label="إغلاق"><X size={20} /></button></div>
         <div className="museum-tools-actions">
-          <form className="museum-tools-search" onSubmit={submitSearch}>
-            <input maxLength={100} value={search} onChange={(event) => setSearch(event.target.value)} aria-label="ابحث عن عمل فني" placeholder="ابحث في المعرض..." />
-            <button type="submit" aria-label="تنفيذ البحث"><Search size={18} /></button>
-          </form>
-          <button onClick={() => { setActiveView("gallery"); setFiltersOpen(true); setToolsOpen(false); }}><Filter size={16} /> تصفية الأعمال</button>
-          {storyOpen && activeView === "gallery" && <button type="button" onClick={() => setSlideshowPaused((value) => !value)} disabled={Boolean(reduceMotion)}>{slideshowPaused ? <Play size={16} /> : <Pause size={16} />}{slideshowPaused ? "تشغيل العرض" : "إيقاف العرض مؤقتًا"}</button>}
-          <button onClick={() => { setToolsOpen(false); if (artworks[0]) setSelected(artworks[0]); }} disabled={!artworks.length}><CirclePlay size={16} /> مشاهدة الإبداعات</button>
-          <button onClick={() => { toolsDialogRef.current?.close(); setToolsOpen(false); setIntroOpen(true); }}><CirclePlay size={16} /> إعادة العرض</button>
-          <a href="/admin"><LogIn size={16} /> تسجيل الدخول</a>
-          <InstallAppButton />
+          <a className="museum-tools-login" href="/admin"><LogIn size={18} /> تسجيل الدخول</a>
         </div>
       </dialog>
       <dialog ref={profileDialogRef} className="museum-profile-dialog" onCancel={(event) => { event.preventDefault(); setProfileOpen(false); }} onClose={() => setProfileOpen(false)} aria-labelledby="profile-dialog-title">

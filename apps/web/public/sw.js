@@ -38,7 +38,7 @@ self.addEventListener("push", (event) => {
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const teacherVisible = windows.some((client) => client.visibilityState === "visible" && new URL(client.url).pathname.startsWith("/admin"));
-    if (teacherVisible) return;
+    if (teacherVisible && !data.force) return;
     await self.registration.showNotification(data.title || "بصمة فن", {
       body: data.body || "",
       tag: data.tag || "basmat-fan",

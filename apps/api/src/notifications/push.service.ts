@@ -3,7 +3,7 @@ import { ConfigService } from "@nestjs/config";
 import * as webpush from "web-push";
 import { PrismaService } from "../prisma.service";
 
-export type PushMessage = { title: string; body: string; tag: string; url: string; renotify?: boolean };
+export type PushMessage = { title: string; body: string; tag: string; url: string; renotify?: boolean; force?: boolean };
 
 /** Web Push (VAPID) delivery to every signed-in teacher device. */
 @Injectable()
@@ -46,9 +46,19 @@ export class PushService {
   }
 
   async sendToAll(message: PushMessage, topic?: string) {
-    if (!this.publicKey) return;
+    return this.deliver({ adminUser: { active: true } }, message, topic);
+  }
+
+  /** Sends only to one teacher's devices; returns how many devices accepted it. */
+  async sendToAdmin(adminUserId: string, message: PushMessage) {
+    return this.deliver({ adminUserId, adminUser: { active: true } }, message);
+  }
+
+  private async deliver(where: { adminUserId?: string; adminUser: { active: boolean } }, message: PushMessage, topic?: string) {
+    if (!this.publicKey) return 0;
+    let delivered = 0;
     const subscriptions = await this.prisma.pushSubscription.findMany({
-      where: { adminUser: { active: true } },
+      where,
       select: { id: true, endpoint: true, p256dh: true, auth: true },
     });
     const payload = JSON.stringify(message);
@@ -59,6 +69,7 @@ export class PushService {
           payload,
           { TTL: 60 * 60, urgency: "normal", ...(topic ? { topic } : {}) },
         );
+        delivered += 1;
       } catch (error) {
         const status = (error as { statusCode?: number }).statusCode;
         if (status === 404 || status === 410) {
@@ -68,5 +79,6 @@ export class PushService {
         }
       }
     }));
+    return delivered;
   }
 }

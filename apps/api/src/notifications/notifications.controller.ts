@@ -1,10 +1,12 @@
 import { Body, Controller, Delete, Get, HttpCode, Post, Req, UseGuards } from "@nestjs/common";
 import { ApiTags } from "@nestjs/swagger";
+import { Throttle } from "@nestjs/throttler";
 import { Type } from "class-transformer";
 import { IsString, IsUrl, MaxLength, ValidateNested } from "class-validator";
 import type { Request } from "express";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import type { AdminIdentity } from "../auth/jwt-auth.guard";
+import { EmailService } from "./email.service";
 import { PushService } from "./push.service";
 import { RealtimeService } from "./realtime.service";
 
@@ -28,13 +30,38 @@ type AuthedRequest = Request & { user: AdminIdentity };
 @UseGuards(JwtAuthGuard)
 @Controller("admin/notifications")
 export class NotificationsController {
-  constructor(private readonly realtime: RealtimeService, private readonly push: PushService) {}
+  constructor(
+    private readonly realtime: RealtimeService,
+    private readonly push: PushService,
+    private readonly email: EmailService,
+  ) {}
 
   /** Single-use, 30-second ticket for opening the teacher WebSocket. */
   @Post("ticket")
   @HttpCode(200)
   ticket(@Req() request: AuthedRequest) {
     return this.realtime.issueTicket(request.user.sub);
+  }
+
+  /** What is configured on the server, for the teacher's notification panel. */
+  @Get("status")
+  status() {
+    return { pushConfigured: Boolean(this.push.publicKey), emailConfigured: this.email.enabled };
+  }
+
+  /** Sends a test notification to the signed-in teacher's own devices. */
+  @Post("test")
+  @HttpCode(200)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  async test(@Req() request: AuthedRequest) {
+    const delivered = await this.push.sendToAdmin(request.user.sub, {
+      title: "إشعار تجريبي ✅",
+      body: "مرحباً أستاذ غيلان، الإشعارات تعمل على هذا الجهاز.",
+      tag: "test",
+      url: "/admin",
+      force: true,
+    });
+    return { pushConfigured: Boolean(this.push.publicKey), delivered };
   }
 
   @Get("push-key")
