@@ -15,7 +15,7 @@ export function CinematicIntro({ onFinish }: { onFinish: () => void }) {
   useEffect(() => {
     const dialog = dialogRef.current;
     if (dialog && !dialog.open) dialog.showModal();
-    const timer = window.setTimeout(onFinish, 10000);
+    const timer = window.setTimeout(onFinish, 7000);
     return () => {
       window.clearTimeout(timer);
       if (dialog?.open) dialog.close();

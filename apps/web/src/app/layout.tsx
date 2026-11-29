@@ -3,6 +3,7 @@ import { PwaRegistration } from "@/components/pwa-registration";
 import "./globals.css";
 import "./home-redesign.css";
 import "./gallery-redesign.css";
+import "./gallery-showcase.css";
 
 export const metadata: Metadata = {
   title: "بصمة فن | معرض الإبداع الفني الرقمي",

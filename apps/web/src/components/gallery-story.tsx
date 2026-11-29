@@ -2,11 +2,14 @@
 
 import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Palette, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Palette, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PublicArtwork } from "@basmat-fan/shared";
 
 type Pagination = { page: number; pages: number; total: number };
+
+/** How long each artwork stays on screen before the slideshow advances. */
+export const STORY_SLIDE_MS = 3000;
 
 export function GalleryStory({ artworks, category, loading, error, pagination, prefetchedArtwork, previousCategoryArtwork, initialArtworkId, paused, onPage, onCategoryEnd, onPreviousCategory, onSelect, onClose }: {
   artworks: PublicArtwork[];
@@ -93,7 +96,7 @@ export function GalleryStory({ artworks, category, loading, error, pagination, p
 
   useEffect(() => {
     if (!artwork || isPaused || error) return;
-    const timer = window.setTimeout(next, 5000);
+    const timer = window.setTimeout(next, STORY_SLIDE_MS);
     return () => window.clearTimeout(timer);
   }, [artwork, error, isPaused, artIndex, next]);
 
@@ -125,8 +128,11 @@ export function GalleryStory({ artworks, category, loading, error, pagination, p
             setTouchStart(null);
           }}
         >
-          <button type="button" className="story-neighbor story-neighbor-prev" onClick={() => { if (Date.now() >= suppressClickUntil.current) previous(); }} disabled={!prevArtwork && pagination.page <= 1} aria-label="العمل السابق">{prevArtwork?.images[0] ? <Image src={prevArtwork.images[0].url} alt="" fill sizes="(max-width: 900px) 65vw, 40vw" /> : <Palette size={28} aria-hidden="true" />}</button>
-          <button type="button" className="story-neighbor story-neighbor-next" onClick={() => { if (Date.now() >= suppressClickUntil.current) next(); }} aria-label="العمل التالي">{nextArtwork?.images[0] ? <Image src={nextArtwork.images[0].url} alt="" fill sizes="(max-width: 900px) 65vw, 40vw" /> : <Palette size={28} aria-hidden="true" />}</button>
+          <button type="button" tabIndex={-1} aria-hidden="true" className="story-neighbor story-neighbor-prev" onClick={() => { if (Date.now() >= suppressClickUntil.current) previous(); }} disabled={!prevArtwork && pagination.page <= 1} >{prevArtwork?.images[0] ? <Image src={prevArtwork.images[0].url} alt="" fill sizes="(max-width: 900px) 65vw, 40vw" /> : <Palette size={28} aria-hidden="true" />}</button>
+          <button type="button" tabIndex={-1} aria-hidden="true" className="story-neighbor story-neighbor-next" onClick={() => { if (Date.now() >= suppressClickUntil.current) next(); }} >{nextArtwork?.images[0] ? <Image src={nextArtwork.images[0].url} alt="" fill sizes="(max-width: 900px) 65vw, 40vw" /> : <Palette size={28} aria-hidden="true" />}</button>
+          <button type="button" className="story-arrow-button story-arrow-prev" onClick={() => { if (Date.now() >= suppressClickUntil.current) previous(); }} disabled={!prevArtwork && pagination.page <= 1} aria-label="العمل السابق"><ChevronRight size={26} aria-hidden="true" /></button>
+          <button type="button" className="story-arrow-button story-arrow-next" onClick={() => { if (Date.now() >= suppressClickUntil.current) next(); }} aria-label="العمل التالي"><ChevronLeft size={26} aria-hidden="true" /></button>
+          {!isPaused && !error && <span key={artwork.id} className="story-timer" style={{ animationDuration: `${STORY_SLIDE_MS}ms` }} aria-hidden="true" />}
           <AnimatePresence initial={false} custom={direction}>
             <motion.button ref={focusFrame} type="button" onClick={() => { if (Date.now() >= suppressClickUntil.current) onSelect(artwork); }} onKeyDown={(event) => { if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); if (event.key === "ArrowLeft" || artIndex > 0 || pagination.page > 1) restoreFrameFocus.current = true; event.key === "ArrowLeft" ? next() : previous(); } }} aria-label={`عرض ${artwork.title}`} aria-describedby="gallery-navigation-help" key={artwork.id} className="story-image story-main-image" custom={direction}
               variants={{ enter: (side: number) => reducedMotion ? { opacity: 1 } : { opacity: .55, x: side * -65, scale: .78, rotate: side * -7 }, center: { opacity: 1, x: 0, scale: 1, rotate: 0 }, exit: (side: number) => reducedMotion ? { opacity: 0 } : { opacity: .5, x: side * 65, scale: .78, rotate: side * 7 } }}

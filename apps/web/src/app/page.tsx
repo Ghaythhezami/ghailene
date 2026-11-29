@@ -8,7 +8,7 @@ import {
   CirclePlay, Eye, Filter, Grid2X2, Image as ImageIcon, Menu,
   Palette, Pause, Play, Search, Sparkles, Star, UserRound, X,
 } from "lucide-react";
-import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import type {
   PublicArtwork, PublicCategory, PublicFilterOptions, PublicGalleryEvent, PublicSettings,
 } from "@basmat-fan/shared";
@@ -21,19 +21,34 @@ import { VisitorFeedback } from "@/components/visitor-feedback";
 
 const GalleryRoom = dynamic(() => import("@/components/gallery-room"), { ssr: false });
 
-const categoryVisuals = [
-  { slug: "onsite", name: "إبداعات حضورية", asset: "onsite.webp", tint: "coral", note: "ألوان من مدرستنا" },
-  { slug: "remote", name: "إبداعات عن بُعد", asset: "remote.webp", tint: "turquoise", note: "مساحات من الخيال" },
-  { slug: "projects", name: "مشاريع فنية", asset: "projects.webp", tint: "blue", note: "أفكار كبرت معنا" },
-  { slug: "founding-day", name: "يوم التأسيس", asset: "founding-day.webp", tint: "founding", note: "حكاية وطن" },
-  { slug: "national-day", name: "يوم الوطن", asset: "national-day-saudi.webp", tint: "emerald", note: "رايتنا خضراء" },
-  { slug: "models", name: "عالم المجسمات", asset: "models.webp", tint: "violet", note: "ألوان وخامات بصرية" },
-  { slug: "moments", name: "لحظات فنية", asset: "moments.webp", tint: "sky", note: "من يوميات المرسم" },
-  { slug: "featured", name: "نجوم بصمة فن", asset: "featured.webp", tint: "amber", note: "إبداع يستحق الضوء" },
-  { slug: "exhibitions", name: "معارضنا الفنية", asset: "exhibitions.webp", tint: "fuchsia", note: "لقاءاتنا ومعارضنا" },
-  { slug: "__all__", name: "أركان المعرض", asset: "all-projects.webp", tint: "royal", note: "كل حكاياتنا الفنية" },
+/**
+ * The four public gallery sections. Each one groups existing database categories
+ * so every published work keeps appearing without moving data.
+ * Categories created later in the admin (unknown slugs) join "نبض الفن".
+ */
+const categoryGroups = [
+  { slug: "onsite", name: "مرسم الحضور", emoji: "🎨", asset: "onsite.webp", tint: "coral", members: ["onsite", "models"] },
+  { slug: "remote", name: "مرسم عن بُعد", emoji: "💻", asset: "remote.webp", tint: "turquoise", members: ["remote"] },
+  { slug: "pulse", name: "نبض الفن", emoji: "🖌️", asset: "moments.webp", tint: "violet", members: ["moments", "projects", "founding-day", "national-day"] },
+  { slug: "creativity", name: "معرض الإبداع", emoji: "🏆", asset: "featured.webp", tint: "amber", members: ["featured", "exhibitions"] },
 ];
-type CategoryCard = PublicCategory & { asset: string; tint: string; note: string };
+const fallbackGroup = "pulse";
+type CategoryCard = (typeof categoryGroups)[number];
+
+function groupCategorySlugs(groupSlug: string, categories: PublicCategory[]) {
+  const group = categoryGroups.find((item) => item.slug === groupSlug);
+  if (!group) return [groupSlug];
+  if (group.slug !== fallbackGroup) return group.members;
+  const known = new Set(categoryGroups.flatMap((item) => item.members));
+  return [...group.members, ...categories.map((category) => category.slug).filter((slug) => !known.has(slug))];
+}
+
+function toApiQuery(params: URLSearchParams, categories: PublicCategory[]) {
+  const query = new URLSearchParams(params);
+  const group = query.get("category");
+  if (group) query.set("category", groupCategorySlugs(group, categories).join(","));
+  return query;
+}
 type GalleryContent = Awaited<ReturnType<typeof fetchPublicContent>>;
 type StoryPosition = { category: string; page: number; artwork: PublicArtwork };
 
@@ -56,7 +71,8 @@ export default function HomePage() {
   const [introOpen, setIntroOpen] = useState(false);
   const [settings, setSettings] = useState(defaultSettings);
   const [categories, setCategories] = useState<PublicCategory[]>([]);
-  const [categoryPage, setCategoryPage] = useState(0);
+  const categoriesRef = useRef<PublicCategory[]>([]);
+  categoriesRef.current = categories;
   const [artworks, setArtworks] = useState<PublicArtwork[]>([]);
   const [filterOptions, setFilterOptions] = useState<PublicFilterOptions>({ grades: [], classes: [], projects: [] });
   const [events, setEvents] = useState<PublicGalleryEvent[]>([]);
@@ -124,10 +140,10 @@ export default function HomePage() {
           content = await cached.promise;
         } catch (error) {
           console.warn("Unable to use prefetched gallery page; retrying:", error);
-          content = await fetchPublicContent(query);
+          content = await fetchPublicContent(toApiQuery(query, categoriesRef.current));
         }
       } else {
-        content = await fetchPublicContent(query);
+        content = await fetchPublicContent(toApiQuery(query, categoriesRef.current));
       }
       if (requestId !== galleryRequest.current) return;
       setLoadedQuery(key);
@@ -193,46 +209,8 @@ export default function HomePage() {
     };
   }, [selected, moveArtwork]);
 
-  const categoryCards = useMemo<CategoryCard[]>(() => {
-    const fixedCategories = categoryVisuals.map((visual, index): CategoryCard => {
-      const category = categories.find((item) => item.slug === visual.slug);
-      return {
-        ...visual,
-        ...category,
-        id: category?.id ?? `category-${index}`,
-        description: category?.description ?? null,
-        coverUrl: category?.coverUrl ?? null,
-        sortOrder: category?.sortOrder ?? index,
-      };
-    });
-    const customCategories = categories
-      .filter((category) => !categoryVisuals.some((visual) => visual.slug === category.slug))
-      .map((category, index): CategoryCard => ({
-        ...categoryVisuals[index % (categoryVisuals.length - 1)],
-        ...category,
-        tint: categoryVisuals[index % (categoryVisuals.length - 1)].tint,
-      }));
-    const ordered = [
-      fixedCategories.find((item) => item.slug === "__all__"),
-      fixedCategories.find((item) => item.slug === "featured"),
-      fixedCategories.find((item) => item.slug === "exhibitions"),
-      fixedCategories.find((item) => item.slug === "founding-day"),
-      fixedCategories.find((item) => item.slug === "national-day"),
-      fixedCategories.find((item) => item.slug === "onsite"),
-      fixedCategories.find((item) => item.slug === "models"),
-      fixedCategories.find((item) => item.slug === "moments"),
-      fixedCategories.find((item) => item.slug === "remote"),
-      fixedCategories.find((item) => item.slug === "projects"),
-      ...customCategories,
-    ].filter((item): item is CategoryCard => Boolean(item));
-    return ordered.filter((item, index, list) => list.findIndex((candidate) => candidate.slug === item.slug) === index);
-  }, [categories]);
-  const categoryPages = Math.ceil(categoryCards.length / 10);
-  const visibleCategories = categoryCards.slice(categoryPage * 10, (categoryPage + 1) * 10);
-
-  useEffect(() => {
-    setCategoryPage((page) => Math.min(page, Math.max(0, categoryPages - 1)));
-  }, [categoryPages]);
+  const categoryCards: CategoryCard[] = categoryGroups;
+  const activeCategory = categoryCards.find((category) => category.slug === selectedCategory);
 
   function galleryParams(
     page = 1,
@@ -277,7 +255,7 @@ export default function HomePage() {
       params.set("category", next);
     }
     const key = params.toString();
-    const entry = { key, startedAt: Date.now(), promise: fetchPublicContent(params) };
+    const entry = { key, startedAt: Date.now(), promise: fetchPublicContent(toApiQuery(params, categoriesRef.current)) };
     prefetchedPage.current = entry;
     let active = true;
     entry.promise.then((content) => {
@@ -289,7 +267,7 @@ export default function HomePage() {
       }
     });
     return () => { active = false; };
-  }, [storyOpen, activeView, loading, apiError, artworks, loadedQuery, pagination.page, pagination.pages, categoryCards]);
+  }, [storyOpen, activeView, loading, apiError, artworks, loadedQuery, pagination.page, pagination.pages]);
 
   function resetStoryNavigation() {
     storyHistory.current = [];
@@ -332,8 +310,7 @@ export default function HomePage() {
     void loadGallery(new URLSearchParams());
   }
 
-  function chooseCategory(slug: string) {
-    const next = slug === "__all__" ? "" : slug;
+  function chooseCategory(next: string) {
     resetStoryNavigation();
     setSelectedCategory(next);
     setActiveView("gallery");
@@ -355,7 +332,6 @@ export default function HomePage() {
     }
     setStoryBackTarget(null);
     setSelectedCategory(next);
-    setCategoryPage(Math.floor(categoryCards.findIndex((category) => category.slug === next) / 10));
     void loadGallery(storyParams(1, next), undefined, true);
   }
 
@@ -365,8 +341,6 @@ export default function HomePage() {
     emptyStoryCategories.current.clear();
     setStoryBackTarget(target);
     setSelectedCategory(target.category);
-    const index = categoryCards.findIndex((category) => category.slug === (target.category || "__all__"));
-    setCategoryPage(Math.floor(Math.max(0, index) / 10));
     void loadGallery(storyParams(target.page, target.category));
   }
 
@@ -425,6 +399,15 @@ export default function HomePage() {
         <TeacherProfile settings={settings} full />
       </dialog>
 
+      {storyOpen && activeView === "gallery" && <header className="gallery-screen-header">
+        <button className="gallery-header-back" onClick={openHome} aria-label="عودة"><ChevronLeft size={25} /></button>
+        <div className="gallery-category-heading" aria-live="polite">
+          <strong>{activeCategory ? <><span aria-hidden="true">{activeCategory.emoji}</span> {activeCategory.name}</> : "كل الأعمال"}</strong>
+          <small>{loading ? "جارٍ تحميل الأعمال..." : `يُعرض الآن · ${pagination.total} عمل`}</small>
+        </div>
+        <button className="gallery-header-menu" onClick={() => setToolsOpen(true)} aria-label="أدوات المعرض"><Menu size={21} /></button>
+      </header>}
+
       <section className={`museum-stage ${activeView !== "gallery" ? "museum-stage-panel-open" : ""} ${storyOpen && activeView === "gallery" ? "museum-stage-story" : ""}`} aria-label="معرض بصمة فن التفاعلي">
         <div className="museum-scene" aria-label="قاعة معرض فنية ثلاثية الأبعاد"><GalleryRoom artworks={artworks} onSelect={setSelected} /></div>
         <div className="museum-scene-shade" aria-hidden="true" />
@@ -444,7 +427,7 @@ export default function HomePage() {
         {storyOpen && activeView === "gallery" && <GalleryStory
           key={selectedCategory}
           artworks={artworks}
-          category={categoryCards.find((category) => category.slug === selectedCategory)?.name ?? "كل المشاريع"}
+          category={activeCategory?.name ?? "كل الأعمال"}
           loading={loading}
           error={apiError}
           pagination={pagination}
@@ -466,7 +449,7 @@ export default function HomePage() {
               <p className="museum-subtitle">{settings.subtitle}</p>
               <span className="museum-gold-rule" />
               <p className="museum-description">{settings.slogan}</p>
-              {selectedCategory && <div className="museum-active-category"><span />{categoryCards.find((category) => category.slug === selectedCategory)?.name ?? "أعمال المعرض"}<small>{loading ? "جارٍ العرض" : `${artworks.length} عمل`}</small></div>}
+              {selectedCategory && <div className="museum-active-category"><span />{activeCategory?.name ?? "أعمال المعرض"}<small>{loading ? "جارٍ العرض" : `${artworks.length} عمل`}</small></div>}
               <div className="museum-hero-actions">
                 <button className="museum-primary-button" onClick={focusCategories}>استكشف المعرض <ImageIcon size={16} /></button>
                 <button className="museum-secondary-button" onClick={() => artworks[0] && setSelected(artworks[0])} disabled={!artworks.length}><CirclePlay size={17} /> مشاهدة الإبداعات</button>
@@ -513,11 +496,7 @@ export default function HomePage() {
       </section>
 
       <section className="museum-category-dock" aria-label="أقسام المعرض">
-        {storyOpen && activeView === "gallery" ? <div className="gallery-screen-header">
-          <button className="gallery-header-back" onClick={openHome} aria-label="عودة"><ChevronLeft size={25} /></button>
-          <div className="gallery-category-heading"><strong>أقسام المعرض</strong><small>10 أقسام إبداعية بانتظاركم</small></div>
-          <button className="gallery-header-menu" onClick={() => setToolsOpen(true)} aria-label="أدوات المعرض"><Menu size={21} /></button>
-        </div> : <motion.button className="discovery-trigger" tabIndex={0} onClick={() => chooseCategory("remote")} whileTap={reduceMotion ? undefined : { scale: .965 }}>
+        {!(storyOpen && activeView === "gallery") && <motion.button className="discovery-trigger" tabIndex={0} onClick={() => chooseCategory("remote")} whileTap={reduceMotion ? undefined : { scale: .965 }}>
           <span className="discovery-copy">
             <b className="discovery-play"><CirclePlay size={27} /><span>اكتشفوا أعمالنا الفنية!</span><Image className="discovery-hand" src="/assets/decorations/tap-hand.webp" alt="" width={200} height={276} /></b>
           </span>
@@ -526,22 +505,18 @@ export default function HomePage() {
         {storyOpen && activeView === "gallery" && <motion.div className="museum-category-track"
           initial={reduceMotion ? false : { height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: reduceMotion ? 0 : .35 }}>
           <div className="museum-category-list" id="category-dock" tabIndex={-1}>
-            {visibleCategories.map((category, index) => {
-              const active = selectedCategory === category.slug || (category.slug === "__all__" && !selectedCategory);
-              return <motion.button key={category.slug} className={`museum-category-tile category-${category.tint} ${active ? "is-selected" : ""}`} onClick={() => chooseCategory(category.slug)} aria-pressed={active} aria-label={`عرض ${category.name}`} initial={reduceMotion ? false : { opacity: 0, y: 8 }} animate={{ opacity: active ? 1 : .68, y: 0, scale: reduceMotion ? 1 : active ? 1.045 : 1 }} whileHover={reduceMotion ? undefined : { scale: active ? 1.045 : 1.025 }} whileTap={reduceMotion ? undefined : { scale: 0.96 }} transition={{ duration: reduceMotion ? 0 : .25, delay: reduceMotion ? 0 : index * .025 }}>
+            {categoryCards.map((category, index) => {
+              const active = selectedCategory === category.slug;
+              return <motion.button key={category.slug} className={`museum-category-tile category-${category.tint} ${active ? "is-selected" : ""}`} onClick={() => chooseCategory(category.slug)} aria-pressed={active} aria-label={`عرض ${category.name}`} initial={reduceMotion ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: reduceMotion ? 0 : active ? -4 : 0 }} whileHover={reduceMotion ? undefined : { y: -3 }} whileTap={reduceMotion ? undefined : { scale: 0.96 }} transition={{ duration: reduceMotion ? 0 : .25, delay: reduceMotion ? 0 : index * .03 }}>
                 <span className="museum-tile-art" aria-hidden="true">
-                  <Image src={category.coverUrl || `/assets/category-scenes/${category.asset}`} alt="" fill sizes="(max-width: 900px) 50vw, 12vw" />
+                  <Image src={`/assets/category-scenes/${category.asset}`} alt="" fill sizes="(max-width: 900px) 25vw, 220px" />
                 </span>
+                <span className="museum-tile-emoji" aria-hidden="true">{category.emoji}</span>
                 <strong>{category.name}</strong>
-                <span className="museum-tile-arrow" aria-hidden="true"><ChevronLeft size={15} /></span>
+                {active && <small className="museum-tile-live"><i aria-hidden="true" />يُعرض الآن</small>}
               </motion.button>;
             })}
           </div>
-        {categoryPages > 1 && <nav className="museum-category-pages" aria-label="صفحات الأقسام">
-          <button type="button" disabled={categoryPage === 0} onClick={() => setCategoryPage((page) => page - 1)}>السابق</button>
-          <span>{categoryPage + 1} / {categoryPages}</span>
-          <button type="button" disabled={categoryPage >= categoryPages - 1} onClick={() => setCategoryPage((page) => page + 1)}>التالي</button>
-        </nav>}
         </motion.div>}
         </AnimatePresence>
       </section>
@@ -607,10 +582,7 @@ function TeacherProfile({ settings, full = false, onExpand }: { settings: Public
           <h2 id={full ? "profile-dialog-title" : undefined}>{settings.teacherName}</h2>
           <p className="profile-role">{settings.teacherTitle}.</p>
           <div className="profile-details">
-            <p>متحصل على الماجستير الوطني في الفنون البصرية.</p>
-            <p>خبرة في تدريس الفنون وتنمية المهارات الإبداعية.</p>
-            <p>الاهتمام بالرسم والتصميم والتشكيل والمجسمات.</p>
-            <div className="profile-vision"><strong><Sparkles size={16} /> الرؤية التربوية:</strong><p>اكتشاف مواهب الطلاب وتنمية خيالهم وتحويل أفكارهم إلى أعمال فنية مميزة.</p></div>
+            <p>معلم تربية فنية، متخصص في الفنون البصرية، حاصل على درجة الماجستير، أؤمن بأن الفن مساحة لاكتشاف المواهب وإطلاق الخيال وتنمية الإبداع. أسعى إلى تحويل التعلم إلى تجربة فنية ممتعة تجمع بين المعرفة والتجربة والابتكار، حضورياً وعن بُعد.</p>
           </div>
           <div className="profile-management">
             <p><UserRound size={17} /><span><strong>المشرف الأكاديمي:</strong>{settings.academicSupervisor}</span></p>

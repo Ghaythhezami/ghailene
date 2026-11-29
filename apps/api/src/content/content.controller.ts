@@ -113,9 +113,11 @@ export class PublicContentController {
         ],
       });
     }
+    // A gallery section may group several categories: "onsite,models".
+    const categorySlugs = [...new Set(category.split(",").map((slug) => slug.trim()).filter(Boolean))].slice(0, 20);
     const where: Prisma.ArtworkWhereInput = {
       status: PublicationStatus.PUBLISHED,
-      ...(category ? { category: { slug: category } } : {}),
+      ...(categorySlugs.length ? { category: { slug: { in: categorySlugs } } } : {}),
       ...(conditions.length ? { AND: conditions } : {}),
     };
     const [rows, total, categories, settings, grades, classes, projects, events] = await this.prisma.$transaction([
