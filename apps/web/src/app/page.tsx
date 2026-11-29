@@ -17,6 +17,7 @@ import { nextStoryCategory } from "@/lib/gallery-sequence.mjs";
 import { GalleryStory, QuoteCard, isArtQuote } from "@/components/gallery-story";
 import { CinematicIntro } from "@/components/CinematicIntro";
 import { VisitorFeedback } from "@/components/visitor-feedback";
+import { VisitorFeedbackPrompt } from "@/components/visitor-feedback-prompt";
 
 const GalleryRoom = dynamic(() => import("@/components/gallery-room"), { ssr: false });
 
@@ -476,6 +477,7 @@ export default function HomePage() {
       </section>
 
       <VisitorFeedback />
+      <VisitorFeedbackPrompt introDone={!introOpen} galleryOpen={storyOpen && activeView === "gallery"} blocked={Boolean(selected) || introOpen || toolsOpen || profileOpen || filtersOpen} />
       <footer className="museum-footer">
         <svg className="museum-footer-skyline" viewBox="0 0 270 42" fill="none" aria-hidden="true">
           <path d="M0 40h270M4 40V26h10v14M19 40V15h5v-6h5v6h6v25M40 40V25h13v-9h9v24M69 40V20h6v-8h4v8h7v20M91 40V27h13v-8h8v21M117 40V16h8v-9h5v9h8v24M143 40V26h12V13h5v-7h4v7h7v13h9v14M187 40V22h8v-9h5v9h9v18M214 40V27h12v-8h5v-6h5v6h9v21M252 40V25h14" stroke="url(#museum-gold)" strokeWidth="1.4" />
