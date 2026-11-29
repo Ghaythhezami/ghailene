@@ -14,8 +14,8 @@ export class PushService {
   constructor(config: ConfigService, private readonly prisma: PrismaService) {
     const publicKey = config.get<string>("VAPID_PUBLIC_KEY")?.trim();
     const privateKey = config.get<string>("VAPID_PRIVATE_KEY")?.trim();
-    const adminEmail = config.get<string>("ADMIN_EMAIL")?.trim();
-    const subject = config.get<string>("VAPID_SUBJECT")?.trim() || (adminEmail ? `mailto:${adminEmail}` : "");
+    const contactEmail = config.get<string>("TEACHER_EMAIL")?.trim() || config.get<string>("ADMIN_EMAIL")?.trim();
+    const subject = config.get<string>("VAPID_SUBJECT")?.trim() || (contactEmail ? `mailto:${contactEmail}` : "");
     let configured = false;
     if (publicKey && privateKey && subject) {
       try {
@@ -29,7 +29,7 @@ export class PushService {
       this.publicKey = publicKey!;
     } else {
       this.publicKey = null;
-      this.logger.warn("Web Push is disabled: set VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT (or ADMIN_EMAIL).");
+      this.logger.warn("Web Push is disabled: set VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT (or TEACHER_EMAIL).");
     }
   }
 

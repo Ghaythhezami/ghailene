@@ -22,8 +22,8 @@ async function main() {
   const initialCategories = [
     ["مرسم الحضور", "onsite"],
     ["مرسم عن بُعد", "remote"],
-    ["نبض الفن", "pulse"],
     ["معرض الإبداع", "creativity"],
+    ["نبض الفن", "pulse"],
   ];
   for (const [index, [name, slug]] of initialCategories.entries()) {
     await prisma.category.upsert({

@@ -15,7 +15,7 @@ import type {
 import { fetchPublicContent } from "@/lib/api";
 import { nextStoryCategory } from "@/lib/gallery-sequence.mjs";
 import { InstallAppButton } from "@/components/install-app-button";
-import { GalleryStory } from "@/components/gallery-story";
+import { GalleryStory, QuoteCard, isArtQuote } from "@/components/gallery-story";
 import { CinematicIntro } from "@/components/CinematicIntro";
 import { VisitorFeedback } from "@/components/visitor-feedback";
 
@@ -25,8 +25,8 @@ const GalleryRoom = dynamic(() => import("@/components/gallery-room"), { ssr: fa
 const categoryGroups = [
   { slug: "onsite", name: "مرسم الحضور", emoji: "🎨", asset: "onsite.webp", tint: "coral" },
   { slug: "remote", name: "مرسم عن بُعد", emoji: "💻", asset: "remote.webp", tint: "turquoise" },
-  { slug: "pulse", name: "نبض الفن", emoji: "🖌️", asset: "moments.webp", tint: "violet" },
   { slug: "creativity", name: "معرض الإبداع", emoji: "🏆", asset: "featured.webp", tint: "amber" },
+  { slug: "pulse", name: "نبض الفن", emoji: "🖌️", asset: "moments.webp", tint: "violet" },
 ];
 type CategoryCard = (typeof categoryGroups)[number];
 type GalleryContent = Awaited<ReturnType<typeof fetchPublicContent>>;
@@ -406,6 +406,7 @@ export default function HomePage() {
           key={selectedCategory}
           artworks={artworks}
           category={activeCategory?.name ?? "كل الأعمال"}
+          variant={selectedCategory === "pulse" ? "pulse" : undefined}
           loading={loading}
           error={apiError}
           pagination={pagination}
@@ -612,7 +613,7 @@ function ArtworkDialog({
       <motion.article className="artwork-dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" initial={{ opacity: 0, y: 20, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 12, scale: 0.98 }} onClick={(event) => event.stopPropagation()}>
         <button className="dialog-close" onClick={onClose} aria-label="إغلاق"><X size={19} /></button>
         <div className={`dialog-image ${zoomed ? "zoomed" : ""}`}>
-          {image ? <AnimatePresence mode="wait" initial={false}><motion.button key={`${artwork.id}-${imageIndex}`} className="dialog-image-zoom" onClick={() => setZoomed((value) => !value)} aria-label={zoomed ? "تصغير الصورة" : "تكبير الصورة"} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: .3 }}><Image src={image.url} alt={image.alt || artwork.title} fill sizes="(max-width: 900px) 90vw, 50vw" /></motion.button></AnimatePresence> : artwork.videoUrl ? <video src={artwork.videoUrl} controls playsInline aria-label={`فيديو العمل الفني: ${artwork.title}`} /> : <div className="artwork-placeholder"><Palette size={52} /></div>}
+          {image ? <AnimatePresence mode="wait" initial={false}><motion.button key={`${artwork.id}-${imageIndex}`} className="dialog-image-zoom" onClick={() => setZoomed((value) => !value)} aria-label={zoomed ? "تصغير الصورة" : "تكبير الصورة"} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ duration: .3 }}><Image src={image.url} alt={image.alt || artwork.title} fill sizes="(max-width: 900px) 90vw, 50vw" /></motion.button></AnimatePresence> : artwork.videoUrl ? <video src={artwork.videoUrl} controls playsInline aria-label={`فيديو العمل الفني: ${artwork.title}`} /> : isArtQuote(artwork) ? <QuoteCard artwork={artwork} /> : <div className="artwork-placeholder"><Palette size={52} /></div>}
           {artwork.images.length > 1 && <div className="dialog-thumbnails">{artwork.images.map((item, index) => <button key={item.url} className={index === imageIndex ? "active" : ""} onClick={() => setImageIndex(index)} aria-label={`عرض الصورة ${index + 1}`}><Image src={item.url} alt="" fill sizes="55px" /></button>)}</div>}
         </div>
         <div className="dialog-copy"><span className="section-kicker">{artwork.category.name}</span><h2 id="dialog-title">{artwork.title}</h2><p>{artwork.description || "عمل فني من إبداع طلابنا."}</p><dl>{artwork.studentDisplayName && <div><dt>الفنان</dt><dd>{artwork.studentDisplayName}</dd></div>}{artwork.gradeName && <div><dt>الصف</dt><dd>{artwork.gradeName}</dd></div>}{artwork.projectName && <div><dt>المشروع</dt><dd>{artwork.projectName}</dd></div>}{artwork.materials.length > 0 && <div><dt>الخامات</dt><dd>{artwork.materials.join("، ")}</dd></div>}</dl></div>

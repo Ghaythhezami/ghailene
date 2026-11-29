@@ -302,3 +302,91 @@
 
 /* Header section name: wrap instead of "…" */
 .museum-app-story .gallery-category-heading strong { overflow: visible; text-overflow: clip; white-space: normal; text-align: center; }
+
+/* ── نبض الفن: art quotes and the section's own look ───────────────────────── */
+.art-quote-card {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 2vh, 18px);
+  padding: clamp(18px, 6%, 48px) clamp(16px, 8%, 56px);
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 85% 12%, #f7c9ff55, transparent 38%),
+    radial-gradient(circle at 10% 90%, #5fe0e255, transparent 42%),
+    linear-gradient(155deg, #4b1f8f, #6d35c9 48%, #2d2a8c);
+  color: #fff;
+  text-align: center;
+  direction: rtl;
+}
+.art-quote-card::before, .art-quote-card::after {
+  position: absolute;
+  border-radius: 50%;
+  background: #ffffff12;
+  content: "";
+  pointer-events: none;
+}
+.art-quote-card::before { top: -12%; left: -10%; width: 45%; aspect-ratio: 1; }
+.art-quote-card::after { right: -14%; bottom: -16%; width: 55%; aspect-ratio: 1; }
+.art-quote-mark {
+  position: relative;
+  z-index: 1;
+  height: .55em;
+  color: #ffd85a;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(64px, 13vh, 130px);
+  line-height: 1;
+  text-shadow: 0 4px 14px #0004;
+}
+.art-quote-card blockquote {
+  position: relative;
+  z-index: 1;
+  max-width: 30ch;
+  margin: 0;
+  font-size: clamp(18px, min(5.6vw, 3.6vh), 34px);
+  font-weight: 900;
+  line-height: 1.6;
+  text-wrap: balance;
+  text-shadow: 0 2px 8px #1a0a3a66;
+  overflow-wrap: anywhere;
+}
+.art-quote-card figcaption {
+  position: relative;
+  z-index: 1;
+  padding: 5px 16px;
+  border: 1px solid #ffd85a88;
+  border-radius: 30px;
+  background: #ffffff1a;
+  color: #ffe9a3;
+  font-size: clamp(13px, min(3.6vw, 2.1vh), 19px);
+  font-weight: 800;
+}
+.art-quote-card.is-compact { gap: 4px; padding: 14px; }
+.art-quote-card.is-compact .art-quote-mark { font-size: 48px; }
+.art-quote-card.is-compact blockquote {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.museum-app-story .story-main-image.is-quote { background: #4b1f8f; }
+.museum-app-story .story-neighbor .art-quote-card { position: absolute; inset: 0; }
+
+/* Section look: violet frames and timer */
+.museum-app-story .gallery-story-pulse .story-main-image { border-color: #b89cf5; box-shadow: 0 2px 0 #efe4ff, 0 8px 18px #4b1f8f55, inset 0 0 0 2px #7c4fd6; }
+.museum-app-story .gallery-story-pulse .story-neighbor { border-color: #cdb8f7; }
+.gallery-story-pulse .story-timer::after { background: linear-gradient(90deg, #ffd85a, #8b5cf6); }
+.gallery-story-pulse .story-arrow-button { background: linear-gradient(160deg, #a77bf7, #7c4fd6 60%, #5a2fb0); box-shadow: 0 4px 0 #4b1f8f, 0 8px 16px #4b1f8f55; }
+.gallery-story-pulse .story-progress-bars button.is-active { background: #7c4fd6; }
+
+/* Quote inside the artwork details dialog */
+.dialog-image .art-quote-card { position: absolute; inset: 0; border-radius: inherit; }
+
+@media (prefers-reduced-motion: reduce) { .art-quote-card blockquote { text-wrap: wrap; } }

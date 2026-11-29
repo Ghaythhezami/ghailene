@@ -21,6 +21,10 @@ const environmentSchema = z.object({
   VAPID_PUBLIC_KEY: z.string().optional(),
   VAPID_PRIVATE_KEY: z.string().optional(),
   VAPID_SUBJECT: z.string().optional(),
+  TEACHER_EMAIL: z.string().email().optional(),
+  RESEND_API_KEY: z.string().optional(),
+  EMAIL_FROM: z.string().optional(),
+  SITE_URL: z.string().url().optional(),
 });
 
 @Module({

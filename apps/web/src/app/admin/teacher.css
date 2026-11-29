@@ -210,3 +210,74 @@
 @media (prefers-reduced-motion: reduce) {
   .pin-box, .pin-box i, .pin-boxes, .teacher-toast, .teacher-prompt, .teacher-prompt-backdrop, .teacher-live i { animation: none !important; transition: none !important; }
 }
+
+/* نبض الفن: quote or photo */
+.admin-kind-switch {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 16px;
+  background: #f3ecff;
+}
+.admin-kind-switch button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #6332a4;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background .15s ease, box-shadow .15s ease;
+}
+.admin-kind-switch button.is-active { background: #fff; box-shadow: 0 3px 10px #6332a42e; }
+.admin-quote-field { grid-column: 1 / -1; }
+.admin-quote-field textarea {
+  width: 100%;
+  min-height: 110px;
+  padding: 10px 12px;
+  border: 1px solid #ddd0f5;
+  border-radius: 12px;
+  background: #fffdf7;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.7;
+  resize: vertical;
+}
+.admin-quote-preview {
+  display: flex;
+  min-height: 190px;
+  margin: 14px 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 22px 20px;
+  border-radius: 20px;
+  background: radial-gradient(circle at 85% 12%, #f7c9ff55, transparent 38%), linear-gradient(155deg, #4b1f8f, #6d35c9 48%, #2d2a8c);
+  color: #fff;
+  text-align: center;
+}
+.admin-quote-preview > span { height: .55em; color: #ffd85a; font-family: Georgia, serif; font-size: 72px; line-height: 1; }
+.admin-quote-preview blockquote { max-width: 32ch; margin: 0; font-size: 20px; font-weight: 900; line-height: 1.6; overflow-wrap: anywhere; }
+.admin-quote-preview figcaption { padding: 4px 14px; border: 1px solid #ffd85a88; border-radius: 30px; color: #ffe9a3; font-weight: 800; }
+.admin-quote-thumb {
+  display: grid;
+  width: 64px;
+  height: 64px;
+  flex: 0 0 64px;
+  place-items: center;
+  border-radius: 14px;
+  background: linear-gradient(155deg, #4b1f8f, #6d35c9);
+  color: #ffd85a;
+  font-family: Georgia, serif;
+  font-size: 44px;
+  line-height: 1;
+}

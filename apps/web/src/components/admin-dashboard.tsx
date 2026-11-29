@@ -1,7 +1,7 @@
 "use client";
 
 import { ChangeEvent, FormEvent, useCallback, useEffect, useState } from "react";
-import { Bell, BellRing, ChevronLeft, LogOut, MessageCircle, Palette, Save, Trash2, Upload, Users, X } from "lucide-react";
+import { Bell, BellRing, ChevronLeft, Image as ImageIcon, LogOut, MessageCircle, Palette, Quote, Save, Trash2, Upload, Users, X } from "lucide-react";
 import { AdminRequestError, adminRequest } from "@/lib/admin-api";
 import { compressImage } from "@/lib/compress-image";
 import { PinLock } from "@/components/pin-lock";
@@ -31,10 +31,11 @@ function writeStorage(storage: "local" | "session", key: string, value: string |
   }
 }
 
-type Category = { id: string; name: string };
+type Category = { id: string; name: string; slug: string };
 type Artwork = {
   id: string;
   title: string;
+  description: string | null;
   categoryId: string;
   sortOrder: number | null;
   images: Array<{ url: string; publicId: string; alt: string | null; sortOrder: number }>;
@@ -62,6 +63,21 @@ export default function AdminDashboard() {
   const [previewUrl, setPreviewUrl] = useState("");
   const [uploadedPhoto, setUploadedPhoto] = useState<UploadResult | null>(null);
   const [uploading, setUploading] = useState(false);
+  // "نبض الفن" can hold a typed art quote instead of a photo.
+  const [formCategoryId, setFormCategoryId] = useState("");
+  const [contentKind, setContentKind] = useState<"photo" | "quote">("photo");
+  const [quoteText, setQuoteText] = useState("");
+  const [quoteAuthor, setQuoteAuthor] = useState("");
+  const pulseSelected = categories.find((category) => category.id === formCategoryId)?.slug === "pulse";
+  const quoteMode = pulseSelected && contentKind === "quote";
+
+  useEffect(() => {
+    const isQuote = Boolean(editing && !editing.images.length && editing.description);
+    setFormCategoryId(editing?.categoryId ?? "");
+    setContentKind(isQuote ? "quote" : "photo");
+    setQuoteText(isQuote ? editing?.description ?? "" : "");
+    setQuoteAuthor(isQuote ? editing?.title ?? "" : "");
+  }, [editing]);
 
   useEffect(() => {
     if (!photo) { setPreviewUrl(""); return; }
@@ -225,6 +241,23 @@ export default function AdminDashboard() {
     const data = new FormData(form);
     setBusy(true); setError(""); setNotice("");
     try {
+      if (quoteMode) {
+        const quotePayload = {
+          title: quoteAuthor.trim(),
+          description: quoteText.trim(),
+          categoryId: formCategoryId,
+          sortOrder: Number(data.get("sortOrder")),
+          ...(editing ? {} : { status: "PUBLISHED" }),
+          ...(editing?.images.length ? { images: [] } : {}),
+        };
+        await adminRequest(`/admin/artworks${editing ? `/${editing.id}` : ""}`, {
+          method: editing ? "PUT" : "POST", body: JSON.stringify(quotePayload),
+        });
+        setNotice(editing ? "تم تحديث الاقتباس." : "تمت إضافة الاقتباس.");
+        setEditing(null); clearPhoto(); setQuoteText(""); setQuoteAuthor("");
+        await load();
+        return;
+      }
       let images: Array<UploadResult & { alt: string; sortOrder: number }> | undefined;
       if (photo) {
         if (!uploadedPhoto) throw new Error("يجب رفع الصورة بنجاح قبل حفظ العمل.");
@@ -241,6 +274,7 @@ export default function AdminDashboard() {
         sortOrder: Number(data.get("sortOrder")),
         ...(editing ? {} : { status: "PUBLISHED" }),
         ...(images ? { images } : {}),
+        ...(editing && !editing.images.length && editing.description ? { description: "" } : {}),
       };
       await adminRequest(`/admin/artworks${editing ? `/${editing.id}` : ""}`, {
         method: editing ? "PUT" : "POST", body: JSON.stringify(payload),
@@ -334,12 +368,24 @@ export default function AdminDashboard() {
         <form key={editing?.id ?? "new"} className="admin-panel edit-form" onSubmit={save}>
           <div className="panel-title"><h2>{editing ? "تعديل العمل الفني" : "إضافة عمل فني"}</h2>{editing && <button type="button" className="icon-button" disabled={busy || uploading} onClick={() => { setEditing(null); clearPhoto(); }} aria-label="إلغاء التعديل"><X size={18} /></button>}</div>
           <div className="form-grid">
-            <label>القسم<select name="categoryId" defaultValue={editing?.categoryId ?? ""} required><option value="" disabled>اختر القسم</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
-            <label>عنوان العمل<input name="title" defaultValue={editing?.title ?? ""} required /></label>
+            <label>القسم<select name="categoryId" value={formCategoryId} onChange={(event) => setFormCategoryId(event.target.value)} required><option value="" disabled>اختر القسم</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+            {pulseSelected && <div className="admin-kind-switch" role="radiogroup" aria-label="نوع المحتوى">
+              <button type="button" role="radio" aria-checked={contentKind === "quote"} className={contentKind === "quote" ? "is-active" : ""} onClick={() => setContentKind("quote")}><Quote size={17} /> اقتباس فني</button>
+              <button type="button" role="radio" aria-checked={contentKind === "photo"} className={contentKind === "photo" ? "is-active" : ""} onClick={() => setContentKind("photo")}><ImageIcon size={17} /> صورة</button>
+            </div>}
+            {quoteMode ? <>
+              <label className="admin-quote-field">نص الاقتباس<textarea name="quote" value={quoteText} onChange={(event) => setQuoteText(event.target.value)} maxLength={300} rows={4} placeholder="مثال: الفن هو الكذبة التي تجعلنا ندرك الحقيقة." required /></label>
+              <label>صاحب الاقتباس<input name="title" value={quoteAuthor} onChange={(event) => setQuoteAuthor(event.target.value)} maxLength={80} placeholder="مثال: بابلو بيكاسو" required /></label>
+            </> : <label>عنوان العمل<input name="title" defaultValue={editing?.title ?? ""} required /></label>}
             <label>ترتيب العرض<input type="number" name="sortOrder" min="0" step="1" defaultValue={editing?.sortOrder ?? 0} required /></label>
-            <label className="upload-field"><Upload size={19} /><span>اختر صورة</span><input type="file" name="photo" accept="image/jpeg,image/png,image/webp" onChange={choosePhoto} disabled={busy || uploading} required={!editing?.images.length} /></label>
+            {!quoteMode && <label className="upload-field"><Upload size={19} /><span>اختر صورة</span><input type="file" name="photo" accept="image/jpeg,image/png,image/webp" onChange={choosePhoto} disabled={busy || uploading} required={!editing?.images.length} /></label>}
           </div>
-          {(previewUrl || editing?.images[0]) && <div className="admin-photo-preview">
+          {quoteMode && <figure className="admin-quote-preview" aria-label="معاينة الاقتباس">
+            <span aria-hidden="true">“</span>
+            <blockquote>{quoteText.trim() || "اكتب الاقتباس ليظهر هنا كما سيراه الزوار"}</blockquote>
+            <figcaption>{quoteAuthor.trim() ? `— ${quoteAuthor.trim()}` : "— صاحب الاقتباس"}</figcaption>
+          </figure>}
+          {!quoteMode && (previewUrl || editing?.images[0]) && <div className="admin-photo-preview">
             <img src={previewUrl || editing?.images[0]?.url} alt="معاينة الصورة" />
             <div>
               <strong>معاينة الصورة</strong>
@@ -347,12 +393,14 @@ export default function AdminDashboard() {
               {photo && !uploadedPhoto && !uploading && <button type="button" disabled={busy} onClick={() => void uploadPhoto(photo)}>إعادة محاولة الرفع</button>}
             </div>
           </div>}
-          <button type="submit" disabled={busy || uploading || Boolean(photo && !uploadedPhoto)} className="admin-submit"><Save size={16} />{busy ? "جارٍ الحفظ..." : editing ? "حفظ التعديلات" : "إضافة العمل"}</button>
+          <button type="submit" disabled={busy || uploading || Boolean(!quoteMode && photo && !uploadedPhoto)} className="admin-submit"><Save size={16} />{busy ? "جارٍ الحفظ..." : editing ? "حفظ التعديلات" : quoteMode ? "إضافة الاقتباس" : "إضافة العمل"}</button>
         </form>
         <div className="simple-admin-list">
           {artworks.map((artwork) => <article key={artwork.id}>
-            {artwork.images[0] && <img src={artwork.images[0].url} alt="" />}
-            <div><strong>{artwork.title}</strong><small>{categories.find((category) => category.id === artwork.categoryId)?.name}</small></div>
+            {artwork.images[0] ? <img src={artwork.images[0].url} alt="" /> : artwork.description ? <span className="admin-quote-thumb" aria-hidden="true">“</span> : null}
+            {!artwork.images[0] && artwork.description
+              ? <div><strong>«{artwork.description.length > 70 ? `${artwork.description.slice(0, 70)}…` : artwork.description}»</strong><small>{artwork.title} · {categories.find((category) => category.id === artwork.categoryId)?.name}</small></div>
+              : <div><strong>{artwork.title}</strong><small>{categories.find((category) => category.id === artwork.categoryId)?.name}</small></div>}
             <button type="button" onClick={() => { clearPhoto(); setEditing(artwork); window.scrollTo({ top: 0, behavior: "smooth" }); }} disabled={busy || uploading}>تعديل</button>
             <button type="button" onClick={() => void remove(artwork)} disabled={busy || uploading} aria-label={`حذف ${artwork.title}`}><Trash2 size={18} /></button>
           </article>)}

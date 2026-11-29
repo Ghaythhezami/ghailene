@@ -10,10 +10,26 @@ type Pagination = { page: number; pages: number; total: number };
 
 /** How long each artwork stays on screen before the slideshow advances. */
 export const STORY_SLIDE_MS = 3000;
+/** Quotes need a little longer to read than a picture needs to be seen. */
+export const STORY_QUOTE_MS = 6000;
 
-export function GalleryStory({ artworks, category, loading, error, pagination, prefetchedArtwork, previousCategoryArtwork, initialArtworkId, paused, onPage, onCategoryEnd, onPreviousCategory, onSelect, onClose }: {
+/** A work saved without a photo or video but with text is shown as an art quote. */
+export function isArtQuote(artwork: PublicArtwork | null | undefined) {
+  return Boolean(artwork && !artwork.images.length && !artwork.videoUrl && artwork.description?.trim());
+}
+
+export function QuoteCard({ artwork, compact = false }: { artwork: PublicArtwork; compact?: boolean }) {
+  return <figure className={`art-quote-card ${compact ? "is-compact" : ""}`}>
+    <span className="art-quote-mark" aria-hidden="true">“</span>
+    <blockquote>{artwork.description}</blockquote>
+    {!compact && artwork.title && <figcaption>— {artwork.title}</figcaption>}
+  </figure>;
+}
+
+export function GalleryStory({ artworks, category, variant, loading, error, pagination, prefetchedArtwork, previousCategoryArtwork, initialArtworkId, paused, onPage, onCategoryEnd, onPreviousCategory, onSelect, onClose }: {
   artworks: PublicArtwork[];
   category: string;
+  variant?: "pulse";
   loading: boolean;
   error: string;
   pagination: Pagination;
@@ -43,6 +59,8 @@ export function GalleryStory({ artworks, category, loading, error, pagination, p
   onCategoryEndRef.current = onCategoryEnd;
   const artwork = artworks[artIndex];
   const image = artwork?.images[0];
+  const quote = isArtQuote(artwork);
+  const slideMs = quote ? STORY_QUOTE_MS : STORY_SLIDE_MS;
   const isPaused = paused || hidden || loading || Boolean(reducedMotion);
   const prevArtwork = artworks[artIndex - 1] ?? (pagination.page > 1 ? previousPageArtwork.current : previousCategoryArtwork);
   const nextArtwork = artworks[artIndex + 1] ?? prefetchedArtwork;
@@ -96,9 +114,9 @@ export function GalleryStory({ artworks, category, loading, error, pagination, p
 
   useEffect(() => {
     if (!artwork || isPaused || error) return;
-    const timer = window.setTimeout(next, STORY_SLIDE_MS);
+    const timer = window.setTimeout(next, slideMs);
     return () => window.clearTimeout(timer);
-  }, [artwork, error, isPaused, artIndex, next]);
+  }, [artwork, error, isPaused, artIndex, next, slideMs]);
 
   useEffect(() => {
     if (artwork || isPaused || error) return;
@@ -106,7 +124,7 @@ export function GalleryStory({ artworks, category, loading, error, pagination, p
     return () => window.clearTimeout(timer);
   }, [artwork, error, isPaused]);
 
-  return <motion.section className="gallery-story" aria-label={`عرض ${category}`} aria-busy={loading}
+  return <motion.section className={`gallery-story ${variant === "pulse" ? "gallery-story-pulse" : ""}`} aria-label={`عرض ${category}`} aria-busy={loading}
     initial={reducedMotion ? false : { opacity: 0, y: 28, scale: .97 }}
     animate={{ opacity: 1, y: 0, scale: 1 }}
     transition={{ duration: .55, ease: [0.22, 1, 0.36, 1] }}>
@@ -128,24 +146,24 @@ export function GalleryStory({ artworks, category, loading, error, pagination, p
             setTouchStart(null);
           }}
         >
-          <button type="button" tabIndex={-1} aria-hidden="true" className="story-neighbor story-neighbor-prev" onClick={() => { if (Date.now() >= suppressClickUntil.current) previous(); }} disabled={!prevArtwork && pagination.page <= 1} >{prevArtwork?.images[0] ? <Image src={prevArtwork.images[0].url} alt="" fill sizes="(max-width: 900px) 65vw, 40vw" /> : <Palette size={28} aria-hidden="true" />}</button>
-          <button type="button" tabIndex={-1} aria-hidden="true" className="story-neighbor story-neighbor-next" onClick={() => { if (Date.now() >= suppressClickUntil.current) next(); }} >{nextArtwork?.images[0] ? <Image src={nextArtwork.images[0].url} alt="" fill sizes="(max-width: 900px) 65vw, 40vw" /> : <Palette size={28} aria-hidden="true" />}</button>
+          <button type="button" tabIndex={-1} aria-hidden="true" className="story-neighbor story-neighbor-prev" onClick={() => { if (Date.now() >= suppressClickUntil.current) previous(); }} disabled={!prevArtwork && pagination.page <= 1} >{prevArtwork?.images[0] ? <Image src={prevArtwork.images[0].url} alt="" fill sizes="(max-width: 900px) 65vw, 40vw" /> : isArtQuote(prevArtwork) ? <QuoteCard artwork={prevArtwork!} compact /> : <Palette size={28} aria-hidden="true" />}</button>
+          <button type="button" tabIndex={-1} aria-hidden="true" className="story-neighbor story-neighbor-next" onClick={() => { if (Date.now() >= suppressClickUntil.current) next(); }} >{nextArtwork?.images[0] ? <Image src={nextArtwork.images[0].url} alt="" fill sizes="(max-width: 900px) 65vw, 40vw" /> : isArtQuote(nextArtwork) ? <QuoteCard artwork={nextArtwork!} compact /> : <Palette size={28} aria-hidden="true" />}</button>
           <button type="button" className="story-arrow-button story-arrow-prev" onClick={() => { if (Date.now() >= suppressClickUntil.current) previous(); }} disabled={!prevArtwork && pagination.page <= 1} aria-label="العمل السابق"><ChevronRight size={26} aria-hidden="true" /></button>
           <button type="button" className="story-arrow-button story-arrow-next" onClick={() => { if (Date.now() >= suppressClickUntil.current) next(); }} aria-label="العمل التالي"><ChevronLeft size={26} aria-hidden="true" /></button>
-          {!isPaused && !error && <span key={artwork.id} className="story-timer" style={{ animationDuration: `${STORY_SLIDE_MS}ms` }} aria-hidden="true" />}
+          {!isPaused && !error && <span key={artwork.id} className="story-timer" style={{ animationDuration: `${slideMs}ms` }} aria-hidden="true" />}
           <AnimatePresence initial={false} custom={direction}>
-            <motion.button ref={focusFrame} type="button" onClick={() => { if (Date.now() >= suppressClickUntil.current) onSelect(artwork); }} onKeyDown={(event) => { if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); if (event.key === "ArrowLeft" || artIndex > 0 || pagination.page > 1) restoreFrameFocus.current = true; event.key === "ArrowLeft" ? next() : previous(); } }} aria-label={`عرض ${artwork.title}`} aria-describedby="gallery-navigation-help" key={artwork.id} className="story-image story-main-image" custom={direction}
+            <motion.button ref={focusFrame} type="button" onClick={() => { if (Date.now() >= suppressClickUntil.current) onSelect(artwork); }} onKeyDown={(event) => { if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); if (event.key === "ArrowLeft" || artIndex > 0 || pagination.page > 1) restoreFrameFocus.current = true; event.key === "ArrowLeft" ? next() : previous(); } }} aria-label={quote ? `اقتباس: ${artwork.description} — ${artwork.title}` : `عرض ${artwork.title}`} aria-describedby="gallery-navigation-help" key={artwork.id} className={`story-image story-main-image ${quote ? "is-quote" : ""}`} custom={direction}
               variants={{ enter: (side: number) => reducedMotion ? { opacity: 1 } : { opacity: .55, x: side * -65, scale: .78, rotate: side * -7 }, center: { opacity: 1, x: 0, scale: 1, rotate: 0 }, exit: (side: number) => reducedMotion ? { opacity: 0 } : { opacity: .5, x: side * 65, scale: .78, rotate: side * 7 } }}
               initial="enter" animate="center" exit="exit" transition={{ duration: reducedMotion ? 0 : .55, ease: [0.22, 1, 0.36, 1] }}>
-              {image ? <Image src={image.url} alt={image.alt || artwork.title} fill sizes="(max-width: 900px) 82vw, 55vw" loading="eager" fetchPriority="high" /> : <div className="story-placeholder"><Palette size={36} /><span>{artwork.videoUrl ? "عمل مرئي" : "عمل فني"}</span></div>}
+              {image ? <Image src={image.url} alt={image.alt || artwork.title} fill sizes="(max-width: 900px) 82vw, 55vw" loading="eager" fetchPriority="high" /> : quote ? <QuoteCard artwork={artwork} /> : <div className="story-placeholder"><Palette size={36} /><span>{artwork.videoUrl ? "عمل مرئي" : "عمل فني"}</span></div>}
             </motion.button>
           </AnimatePresence>
         </div>
         <span id="gallery-navigation-help" className="sr-only">استخدم مفاتيح الأسهم أو اسحب للتنقل بين الأعمال.</span>
-        <div className="story-copy">
+        {!quote && <div className="story-copy">
           <Image className="story-avatar" src="/assets/decorations/visitor-avatar.webp" alt="" width={160} height={191} />
           <div><small>{artwork.studentDisplayName}{artwork.gradeName ? ` · ${artwork.gradeName}` : ""}</small><h3>{artwork.title}</h3>{artwork.description && <p>{artwork.description}</p>}</div>
-        </div>
+        </div>}
         <div className="story-carousel-status">
           <strong>{String((pagination.page - 1) * 12 + artIndex + 1).padStart(2, "0")} / {String(pagination.total || artworks.length).padStart(2, "0")}</strong>
           <div className="story-progress-bars" aria-label="تقدم العرض">{artworks.slice(0, 12).map((item, index) => <button key={item.id} onClick={() => { setDirection(index >= artIndex ? 1 : -1); setArtIndex(index); }} aria-label={`عرض العمل ${index + 1}`} aria-current={index === artIndex ? "true" : undefined} className={index === artIndex ? "is-active" : ""} />)}</div>

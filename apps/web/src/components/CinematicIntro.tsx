@@ -51,7 +51,7 @@ export function CinematicIntro({ onFinish }: { onFinish: () => void }) {
       </section>
 
       <section className="cinematic-leadership" aria-label="إدارة المدرسة">
-        <div className="cinematic-leader cinematic-leader-supervisor"><GraduationCap aria-hidden="true" /><span>المشرف الأكاديمي</span><strong>الأستاذ محمد عيّاس</strong></div>
+        <div className="cinematic-leader cinematic-leader-supervisor"><GraduationCap aria-hidden="true" /><span>المشرف الأكاديمي</span><strong>الأستاذ رفيق عباس</strong></div>
         <div className="cinematic-leader cinematic-leader-principal"><School aria-hidden="true" /><span>مدير المدرسة</span><strong>الأستاذ محمد العتيبي</strong></div>
       </section>
 
